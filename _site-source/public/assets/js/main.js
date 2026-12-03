@@ -345,10 +345,12 @@ if (wkScene) {
     prevBtn.disabled = stage.scrollLeft <= 2;
     nextBtn.disabled = stage.scrollLeft >= max - 2;
   };
-  // カード幅に合わせてオブジェクトを拡大する（スマホ・背面レイヤー込みの最大幅 ≒ 300px が1枚に収まる）
+  // カード幅いっぱいまでオブジェクトを拡大する。スマホ・背面レイヤー・揺れ・ホバーの持ち上がりを含む最大幅は
+  // 中心から左右 ≒ 138px（build.mjs の --cx で左右の張り出しを揃えた後）＝ 276px。安全幅を足して 282px、
+  // カードの左右パディング 4px×2 を引いた幅に合わせる（隣のカードへははみ出さない）
   const fit = () => {
     const cw = slots[0]?.clientWidth || 300;
-    wkScene.style.setProperty('--wk-s', clamp((cw - 20) / 300, 0.85, 1.6).toFixed(3));
+    wkScene.style.setProperty('--wk-s', clamp((cw - 8) / 282, 0.85, 1.85).toFixed(3));
     syncNav();
   };
   fit();
