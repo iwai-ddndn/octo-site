@@ -329,7 +329,7 @@ if (shared) {
   $$('.ht').forEach((f) => f.classList.add('is-fallback', 'is-rest'));
 }
 
-/* ------------------------------------------------------------------ works: 浮かぶ3Dオブジェクト（横スクロール） */
+/* ------------------------------------------------------------------ works: 3D のドリフト・ストリーム（WebGL）＋フォールバックの横スクロール */
 const wk = $('.wk');
 const wkScene = wk && $('.wk-scene', wk);
 if (wkScene) {
@@ -357,6 +357,22 @@ if (wkScene) {
   addEventListener('resize', fit);
   stage.addEventListener('scroll', syncNav, { passive: true });
 
+  // WebGL が使えるなら、同じ DOM を元に 3D のシーン（works3d.js）へ差し替える。.is-3d の間、下のレールは
+  // 「作品の一覧」（キーボード・スクリーンリーダー導線）として下端に並ぶ。使えない・読み込めないときは横スクロール表示のまま
+  if (shared && slots.length) {
+    wk.classList.add('is-3d');
+    const wio = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      wio.disconnect();
+      import('./works3d.js?v=works3d-drift-20261204').then((m) => m.init(wk)).catch((e) => {
+        console.warn('[works3d] fallback to the scroll rail', e);
+        wk.classList.remove('is-3d');
+        fit();
+      });
+    }, { rootMargin: '600px 0px' });
+    wio.observe(wk);
+  }
+
   // 1枚ぶん（カード幅＋間隔）送る。スナップはブラウザに任せる
   const step = () => (slots.length > 1 ? slots[1].offsetLeft - slots[0].offsetLeft : stage.clientWidth * 0.8);
   [prevBtn, nextBtn].forEach((b) => b?.addEventListener('click', () => {
@@ -375,6 +391,7 @@ if (wkScene) {
     unsnap = setTimeout(() => stage.classList.remove('is-wheeling'), reduced ? 0 : 450);
   };
   stage.addEventListener('wheel', (e) => {
+    if (wk.classList.contains('is-3d')) return; // 3D 表示ではレールは一覧。縦のホイールはページのスクロールのまま
     if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
     const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientWidth : 1);
     const x = stage.scrollLeft, max = maxX();
@@ -431,7 +448,8 @@ if (wkScene) {
     }
     // 小さな作品の位置から、ファイルが手前に開いてくるように見せる
     const fromTransform = (btn) => {
-      const r = $('.wk-wrap', btn).getBoundingClientRect();
+      // 3D 表示では works3d.js がオブジェクトの画面上の位置を渡す
+      const r = (wk.classList.contains('is-3d') && btn._wkRect?.()) || $('.wk-wrap', btn).getBoundingClientRect();
       return `translate(-50%,-50%) translate(${r.left + r.width / 2 - innerWidth / 2}px,${r.top + r.height / 2 - innerHeight / 2}px) scale(.16) rotateX(28deg)`;
     };
     function openDossier(btn, markup) {
