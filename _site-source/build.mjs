@@ -3,13 +3,16 @@
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { loadContent, assertPublishable } from './src/content.mjs';
 import { unienterDetail, unienterMedia } from './src/unienter-detail.mjs';
+import { encodeLocked } from './public/assets/js/works-lock.js';
 
 const content = await loadContent();
 // Check before any output writes. Local design previews remain available.
 if (process.env.MICROCMS_SERVICE_DOMAIN || process.env.CMS_PUBLISH === 'true') assertPublishable(content);
-const { site, services, profile, works: allWorks, categories, copy, source } = content;
-const works = allWorks;
+const { site, services, profile, works: allWorks, categories, copy, source, WORKS_PASSWORD } = content;
+// 鍵付き作品はTOPのグリッドにだけ並ぶ（本文はエンコードして埋め込む）。一覧・詳細ページ・件数には含めない
+const works = allWorks.filter((w) => !w.locked);
 const featured = allWorks.filter((w) => w.featured);
+const V = 'works3d-phone-20261203'; // CSS/JSのキャッシュ更新用
 const DIMS = JSON.parse(readFileSync(new URL('./src/dims.json', import.meta.url)));
 
 const OUT = new URL('./public/', import.meta.url).pathname;
@@ -59,7 +62,7 @@ ${process.env.CMS_PREVIEW === 'true' ? '<meta name="robots" content="noindex, no
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="${base}assets/css/site.css?v=orange-dots-20261026">
+<link rel="stylesheet" href="${base}assets/css/site.css?v=${V}">
 <script>
   // 遷移ワイプ/ローダーの初期状態をペイント前に決める（白フラッシュ防止）
   (function(){var d=document.documentElement;try{
@@ -67,7 +70,7 @@ ${process.env.CMS_PREVIEW === 'true' ? '<meta name="robots" content="noindex, no
     else if(!sessionStorage.getItem('octo:seen')&&d.dataset.page==='home'){d.classList.add('is-loading');}
   }catch(e){} d.classList.add('js');})();
 </script>
-<script type="module" src="${base}assets/js/main.js?v=orange-dots-20261026"></script>
+<script type="module" src="${base}assets/js/main.js?v=${V}"></script>
 </head>
 <body>
 <a class="skip" href="#main">本文へスキップ</a>
@@ -202,19 +205,109 @@ const media = (img, alt, { base = '', preset = 'photo', cls = '', ratio, eager =
 
 const workCard = (w, i, base, variant = '', style = '') => `<article class="card ${variant}" data-cat="${w.category}"${style ? ` style="${style}"` : ''}>
   <a href="${base}works/${w.slug}/" class="card-link" data-cursor="View">
-    ${media(w.cover, `${w.title} — ${w.subtitle}`, { base, cls: 'card-media' })}
+    ${media(w.cover, w.title, { base, cls: 'card-media' })}
     <div class="card-meta">
       <span class="card-no mono">${pad(i + 1)}</span>
       <h3 class="card-title"><span>${esc(w.title)}</span></h3>
-      <p class="card-sub">${esc(w.subtitle)}</p>
-      <p class="card-tags mono"><span>${categories[w.category]}</span><span>${w.year}</span></p>
+      <p class="card-tags mono"><span>${categories[w.category]}</span></p>
     </div>
   </a>
 </article>`;
 
+// ---------- Home: Selected Works（浮かぶ3Dオブジェクトのグリッド） ----------
+// 前面＝cover（象徴画像）。背表紙・小口・天地の厚みと、gallery 2〜3枚目の「重なるページ」は後ろで支える構造。
+// gallery 1枚目はメインの隣に立つスマートフォンの画面になる（同じ浮遊・傾き・リンクに乗る）。
+// 鍵付き作品は白いファイル＋オレンジの南京錠。本文はパスワードでしか復元できない形で埋め込む。
+const WK_POS = [[-6, -14, 20], [0, 18, -30], [10, -6, 0], [0, -24, 10], [-8, 10, -10], [6, 20, 30], [4, -10, -20], [-4, 8, 0]];
+const WK_RY = [-16, 20, -12, 18, -20, 14];
+const LOCK_ICON = `<svg class="wk-lock-ico" viewBox="0 0 12 14" aria-hidden="true"><path d="M3 6V4a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1" y="6" width="10" height="8" rx="2" fill="currentColor"/></svg>`;
+const imgSrc = (img, base) => (img.remote ? img.src : `${base}assets/${img.src}`);
+const wkImg = (img, base) => `<img src="${esc(imgSrc(img, base))}" alt="" loading="lazy" decoding="async">`;
+// 前面の寸法は cover の縦横比から（最大 230×180）。寸法不明なら 4:3
+function objSize(img) {
+  const r = img?.w && img?.h ? Math.min(1.8, Math.max(0.62, img.w / img.h)) : 4 / 3;
+  return r >= 230 / 180 ? [230, Math.round(230 / r)] : [Math.round(180 * r), 180];
+}
+// スマートフォン: 角丸の板を厚み方向に重ねた筐体（側面＝オレンジ）＋白いベゼルの前面に gallery[0]。
+// 背面レイヤーと反対側（--dir の逆）に、メインより手前へ出して立てる
+const PHONE_DEPTH = [0, 1.6, 3.2, 4.8];
+function phoneObject(img, ry, base) {
+  return `<span class="wk-pn ${ry > 0 ? 'is-l' : 'is-r'}" style="--ry:${ry}deg">${PHONE_DEPTH.map((n) => `<i class="wk-pn-body" ${z(n)}></i>`).join('')}<span class="wk-pn-face" ${z(6.4)}><span class="wk-pn-screen">${wkImg(img, base)}<i class="wk-pn-notch"></i><i class="wk-gloss"></i></span></span></span>`;
+}
+function workObject(w, i, base) {
+  const [W, H] = objSize(w.cover);
+  const ry = WK_RY[i % WK_RY.length];
+  const [phone, ...pages] = w.gallery;
+  // 奥のレイヤーから順に出力（gallery[2] → gallery[1]）
+  const layers = pages.slice(0, 2).map((g, k) => `<span class="wk-layer wk-l${k + 1}">${wkImg(g, base)}</span>`).reverse().join('');
+  return `<span class="wk-obj" style="--w:${W}px;--h:${H}px;--d:16px;--ry:${ry}deg;--dir:${ry > 0 ? 1 : -1}">${layers}<span class="wk-box">
+          <i class="wk-f wk-back"></i><i class="wk-f wk-left"></i><i class="wk-f wk-right"></i><i class="wk-f wk-top"></i><i class="wk-f wk-bottom"></i>
+          <span class="wk-f wk-front${w.cover ? '' : ' is-empty'}"><span class="wk-ph">${esc(w.title)}</span>${w.cover ? wkImg(w.cover, base) : ''}<i class="wk-gloss"></i></span>
+        </span></span>${phone ? phoneObject(phone, ry, base) : ''}`;
+}
+const z = (n) => `style="transform:translateZ(${n}px)"`;
+const LOCKED_OBJECT = `<span class="wk-file">
+          <span class="wk-fd-back">${[0, 1, 2, 3].map((k) => `<i class="wk-fd-shape is-tab" ${z(k * 1.4)}></i>`).join('')}<span class="wk-fd-shape is-tab is-face" ${z(5.6)}><i class="wk-tab-tag">CONFIDENTIAL</i></span></span>
+          <span class="wk-fd-paper">${[[16, 70, 1], [30, 116, 0], [42, 96, 0], [54, 106, 0], [66, 60, 1]].map(([t, wd, o]) => `<i class="wk-pl${o ? ' is-o' : ''}" style="top:${t}px;width:${wd}px"></i>`).join('')}</span>
+          <span class="wk-fd-front">${[0, 1, 2].map((k) => `<i class="wk-fd-shape" ${z(k * 1.3)}></i>`).join('')}<span class="wk-fd-shape is-face" ${z(4)}><i class="wk-well"></i><span class="wk-lock"><i class="wk-shackle is-back"></i><i class="wk-shackle"></i>${[0, 1, 2, 3, 4].map((k) => `<i class="wk-lock-body is-slice" ${z(k * 1.8)}></i>`).join('')}<i class="wk-lock-body" ${z(9)}><i class="wk-key"></i></i></span></span></span>
+        </span>`;
+// 解錠後に表示する内容（lead / body or sections / gallery）。ここで組んだHTMLをエンコードして埋め込む
+function lockedDetail(w, base) {
+  const meta = categories[w.category] ? esc(categories[w.category]) : '';
+  const text = w.body
+    ? `<div class="work-rich">${w.body}</div>`
+    : w.sections.map((s) => `<section class="wk-d-sec">${s.h ? `<h3>${plainText(s.h)}</h3>` : ''}${s.p ? `<p>${plainText(s.p)}</p>` : ''}</section>`).join('');
+  const gallery = w.gallery.length
+    ? `<div class="wk-d-gallery">${w.gallery.map((g, k) => `<img src="${esc(imgSrc(g, base))}" alt="${esc(w.title)} image ${k + 1}"${g.w ? ` width="${g.w}" height="${g.h}"` : ''} loading="lazy" decoding="async">`).join('')}</div>`
+    : '';
+  return `${meta ? `<p class="wk-d-meta mono">${meta}</p>` : ''}${w.lead ? `<p class="wk-d-lead">${plainText(w.lead)}</p>` : ''}${text}${gallery}`;
+}
+function workSlot(w, i, base) {
+  const [ox, oy, oz] = WK_POS[i % WK_POS.length];
+  const anim = `--dur:${(6 + ((i * 1.37) % 3)).toFixed(2)}s;--delay:${(-i * 0.9).toFixed(2)}s`;
+  const rz = ((i % 2 ? 1 : -1) * (0.6 + (i % 3) * 0.3)).toFixed(2);
+  const inner = (obj, kind) => `<span class="wk-ground" style="${anim}"></span>
+        <span class="wk-wrap"><span class="wk-float" style="${anim};--rz:${rz}deg"><span class="wk-lift"><span class="wk-scale">${obj}</span></span></span></span>
+        <span class="wk-label"><span class="wk-no mono">${pad(i + 1)}</span><span class="wk-ttl">${esc(w.title)}</span><span class="wk-kind mono">${kind}</span></span>`;
+  const pos = `--ox:${ox}px;--oy:${oy}px;--oz:${oz}px`;
+  if (w.locked) {
+    return `<li class="wk-slot is-locked" style="${pos}">
+      <button class="wk-hit" type="button" data-cursor="Open" aria-haspopup="dialog" aria-label="${esc(w.title)}（非公開・パスワードが必要）" data-title="${esc(w.title)}" data-salt="${esc(w.slug)}" data-lock="${encodeLocked(lockedDetail(w, ''), WORKS_PASSWORD, w.slug)}">
+        ${inner(LOCKED_OBJECT, `${LOCK_ICON}<span data-wk-state>Locked</span>`)}
+      </button>
+    </li>`;
+  }
+  return `<li class="wk-slot" style="${pos}">
+      <a class="wk-hit" href="${base}works/${w.slug}/" data-cursor="View" aria-label="${esc(w.title)} — ${esc(categories[w.category] || '')}">
+        ${inner(workObject(w, i, base), esc(categories[w.category] || ''))}
+      </a>
+    </li>`;
+}
+const lockDialogs = () => `
+<div class="wk-veil" id="wk-pw" role="dialog" aria-modal="true" aria-labelledby="wk-pw-title" aria-describedby="wk-pw-desc" hidden>
+  <div class="wk-pw">
+    <span class="wk-mini-lock" aria-hidden="true"><i></i><i></i></span>
+    <h2 class="wk-pw-title" id="wk-pw-title">Locked</h2>
+    <p class="wk-pw-desc" id="wk-pw-desc">限定公開の作品です。閲覧にはパスワードが必要です。</p>
+    <form class="wk-pw-form" autocomplete="off" novalidate>
+      <input type="password" name="password" placeholder="パスワード" aria-label="パスワード" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="wk-pw-go" type="submit">開く</button>
+    </form>
+    <p class="wk-pw-err" role="alert"></p>
+    <button class="wk-pw-cancel" type="button">キャンセル</button>
+  </div>
+</div>
+<div class="wk-dveil" id="wk-dossier" hidden>
+  <article class="wk-dossier" role="dialog" aria-modal="true" aria-labelledby="wk-d-title">
+    <div class="wk-d-tab">
+      <p class="wk-d-t"><span class="wk-badge mono">Unlocked</span><b id="wk-d-title"></b></p>
+      <button class="wk-d-close" type="button" aria-label="閉じる"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="wk-d-body"></div>
+  </article>
+</div>`;
+
 // ---------- Home ----------
-// 横スクロールのカードの縦横比（幅 = 高さ × r）。リズムを作るため交互に変える
-const HS_RATIOS = [0.8, 1.5, 1, 0.8, 1.25, 1.5];
 function home() {
   const base = '';
   const body = `
@@ -249,28 +342,20 @@ function home() {
   <p class="statement-en mono reveal">${txt(copy.statementEn)}</p>
 </section>
 
-<section class="works hs" id="works" data-theme="paper">
-  <div class="hs-pin">
-    <div class="hs-head">
-      <p class="label mono">( Selected Works )</p>
-      <h2 class="hs-title">${split('Works')}<sup class="mono">${pad(featured.length)}</sup></h2>
-      <p class="hs-hint mono" aria-hidden="true"><span>${esc(copy.worksLead)}</span><i></i></p>
-    </div>
-    <div class="hs-track">
-      ${featured.map((w, i) => workCard(w, i, base, `hs-card ${i % 2 ? 'is-low' : 'is-high'}`, `--r:${HS_RATIOS[i % HS_RATIOS.length]}`)).join('\n      ')}
-      <a class="hs-end" href="works/" data-cursor="Index">
-        <span class="hs-end-label mono">( Index )</span>
-        <span class="hs-end-title">All<br>works</span>
-        <span class="hs-end-foot mono"><span>${pad(works.length)} projects</span>${ARROW}</span>
-      </a>
-    </div>
-    <div class="hs-ui mono" aria-hidden="true">
-      <span class="hs-count"><b data-hs-cur>01</b> / ${pad(featured.length)}</span>
-      <span class="hs-bar"><i data-hs-bar></i></span>
-      <span class="hs-cat" data-hs-cat>${categories[featured[0]?.category] || ''}</span>
-    </div>
+<section class="works wk" id="works" data-theme="paper">
+  <div class="sec-head">
+    <p class="label mono">( Selected Works )</p>
+    <h2 class="sec-title">${split('Works')}<sup class="mono">${pad(featured.length)}</sup></h2>
+    <a class="link-more mono" href="works/" data-cursor="Index"><span>All works / ${pad(works.length)}</span>${ARROW}</a>
   </div>
+  ${featured.length ? `<div class="wk-stage">
+    <ol class="wk-scene">
+    ${featured.map((w, i) => workSlot(w, i, base)).join('\n    ')}
+    </ol>
+  </div>
+  <p class="wk-hint mono" aria-hidden="true">${esc(copy.worksLead)}</p>` : ''}
 </section>
+${featured.some((w) => w.locked) ? lockDialogs() : ''}
 
 <section class="services" id="services" data-theme="blue">
   ${marks}
@@ -355,6 +440,7 @@ function worksIndex() {
 
 // ---------- Work detail ----------
 function workPage(w, i) {
+  // CMS の作品は subtitle を持たない。下の work-sub / title の subtitle は UniEnter のベタ書き（unienter-detail.mjs）専用
   w = unienterDetail(w);
   const base = '../../';
   const next = works[(i + 1) % works.length];
@@ -367,17 +453,14 @@ function workPage(w, i) {
     <h1 class="work-title">${split(w.title)}</h1>
     ${w.subtitle ? `<p class="work-sub">${esc(w.subtitle)}</p>` : ''}
     <dl class="work-meta mono">
-      ${w.client ? `<div><dt>Client</dt><dd>${esc(w.client)}</dd></div>` : ''}
-      ${w.year ? `<div><dt>Year</dt><dd>${esc(w.year)}</dd></div>` : ''}
       <div><dt>Service</dt><dd>${categories[w.category]}</dd></div>
-      ${w.role.length ? `<div><dt>Role</dt><dd>${w.role.map(esc).join('<br>')}</dd></div>` : ''}${w.url ? `\n      <div><dt>Link</dt><dd><a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(w.url.replace(/^https?:\/\//, ''))} ↗</a></dd></div>` : ''}
     </dl>
   </header>
   ${media(w.cover, `${w.title} cover`, { base, cls: 'work-cover', eager: true, fx: 'soft' })}
-  ${w.lead || w.sections.length ? `<div class="work-body">
+  ${w.lead || w.body || w.sections.length ? `<div class="work-body">
     ${w.lead ? `<p class="label mono">( Overview )</p>
     <p class="work-lead reveal-lines">${plainText(w.lead)}</p>` : ''}
-    ${w.sections
+    ${w.body ? `<div class="work-rich">${w.body}</div>` : w.sections
       .map((s, k) => `<section class="work-sec">
       ${s.h ? `<h2 class="mono"><span>${pad(k + 1)}</span><span>${plainText(s.h)}</span></h2>` : ''}
       ${s.p ? `<p class="reveal">${plainText(s.p)}</p>` : ''}
@@ -394,7 +477,7 @@ function workPage(w, i) {
   ${media(next.cover, '', { base, cls: 'next-media', preset: 'photoInverse' })}
   <span class="next-label mono">( Next project )</span>
   <span class="next-title">${split(next.title)}</span>
-  <span class="next-sub mono">${esc(next.subtitle)} ${ARROW}</span>
+  <span class="next-sub mono">${esc(categories[next.category] || '')} ${ARROW}</span>
 </a>`;
   return layout({
     base, page: 'work', path: `works/${w.slug}/`, og: w.cover ? (w.cover.remote ? w.cover.src : `assets/${w.cover.src}`) : 'assets/img/og.png',

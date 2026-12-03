@@ -329,53 +329,151 @@ if (shared) {
   $$('.ht').forEach((f) => f.classList.add('is-fallback', 'is-rest'));
 }
 
-/* ------------------------------------------------------------------ works: 横スクロール */
-const hs = $('.hs');
-if (hs) {
-  const track = $('.hs-track', hs);
-  const title = $('.hs-title', hs);
-  const cards = $$('.hs-card', hs);
-  const cur = $('[data-hs-cur]', hs), bar = $('[data-hs-bar]', hs), cat = $('[data-hs-cat]', hs);
-  const labels = cards.map((c) => $('.card-tags span', c)?.textContent || '');
-  let dist = 0, xs = 0, agit = 0, lastIdx = -1;
-  const measure = () => {
-    dist = Math.max(0, track.scrollWidth - innerWidth);
-    hs.style.height = `${dist + innerHeight}px`; // 横の移動量ぶんだけ縦に伸ばしてピン留めする
+/* ------------------------------------------------------------------ works: 浮かぶ3Dオブジェクト */
+const wk = $('.wk');
+const wkScene = wk && $('.wk-scene', wk);
+if (wkScene) {
+  // 列幅に合わせてオブジェクトを縮める（最も幅のあるもの ≒ 260px が1列に収まる）
+  const fit = () => {
+    const cols = getComputedStyle(wkScene).gridTemplateColumns.split(' ').length || 4;
+    wkScene.style.setProperty('--wk-s', clamp((wkScene.clientWidth / cols - 8) / 260, 0.5, 1).toFixed(3));
   };
-  measure();
-  addEventListener('resize', measure);
-  document.fonts?.ready.then(measure);
-  addEventListener('load', measure);
+  fit();
+  addEventListener('resize', fit);
 
-  subs.add(() => {
-    const r = hs.getBoundingClientRect();
-    if (r.bottom < -50 || r.top > innerHeight + 50) { cards.forEach((c) => { const m = c.querySelector('.ht')?._media; if (m) m.agitate = 0; }); return; }
-    const p = clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1);
-    const x = p * dist;
-    const prev = xs;
-    xs = reduced ? x : lerp(xs, x, 0.09);
-    if (Math.abs(xs - x) < 0.05) xs = x;
-    const v = xs - prev;
-    track.style.transform = `translate3d(${(-xs).toFixed(2)}px,0,0)`;
-    title.style.transform = `translate3d(${(-xs * 0.14).toFixed(2)}px,0,0)`;
-    bar.style.transform = `scaleX(${dist ? (xs / dist).toFixed(4) : 0})`;
-    agit = lerp(agit, clamp(Math.abs(v) / 26, 0, 1), 0.18);
-    if (agit < 0.004) agit = 0;
-
-    let best = 0, bd = Infinity;
-    cards.forEach((c, i) => {
-      const b = c.getBoundingClientRect();
-      const off = ((b.left + b.right) / 2 - innerWidth / 2) / innerWidth;
-      if (Math.abs(off) < bd) { bd = Math.abs(off); best = i; }
-      const m = c.querySelector('.ht')?._media;
-      if (m) { m.agitate = agit; m.shift = clamp(off, -1, 1); }
-    });
-    if (best !== lastIdx) {
-      lastIdx = best;
-      cur.textContent = pad(best + 1);
-      cat.textContent = labels[best];
-    }
+  // 画像が無い・読めない cover は題名の面、ページのレイヤーは非表示、スマホは空の画面にする
+  $$('.wk-obj img, .wk-pn img', wk).forEach((img) => {
+    const fail = () => img.closest('.wk-front, .wk-layer, .wk-pn-screen')?.classList.add('is-empty');
+    if (img.complete && !img.naturalWidth) fail();
+    else img.addEventListener('error', fail, { once: true });
   });
+
+  // ポインターで空間ごと傾ける。止まっている間（タッチ端末）はゆっくり揺らす
+  const BASE_X = -7, BASE_Y = -4;
+  let tx = 0, ty = 0, cx = 0, cy = 0, moved = -1e9, visible = false;
+  new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(wk);
+  addEventListener('pointermove', (e) => {
+    tx = (e.clientX / innerWidth - 0.5) * 2;
+    ty = (e.clientY / innerHeight - 0.5) * 2;
+    moved = performance.now();
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => { tx = 0; ty = 0; });
+  if (reduced) wkScene.style.transform = `rotateX(${BASE_X}deg) rotateY(${BASE_Y}deg)`;
+  else subs.add((now) => {
+    if (!visible) return;
+    let gx = tx, gy = ty;
+    if (now - moved > 2500) { gx = Math.sin(now / 4200) * 0.35; gy = Math.cos(now / 5300) * 0.2; }
+    cx += (gx - cx) * 0.05; cy += (gy - cy) * 0.05;
+    wkScene.style.transform = `rotateX(${(BASE_X - cy * 5).toFixed(3)}deg) rotateY(${(BASE_Y + cx * 7).toFixed(3)}deg)`;
+  });
+
+  // 鍵付き作品: パスワードで本文を復元し、その場でファイルを開く（DOMには開いている間だけ置く）
+  const lockBtns = $$('.wk-slot.is-locked .wk-hit', wk);
+  const pw = $('#wk-pw'), dv = $('#wk-dossier');
+  if (lockBtns.length && pw && dv) {
+    const pwCard = $('.wk-pw', pw), pwForm = $('form', pw), pwInput = $('input', pw), pwErr = $('.wk-pw-err', pw), pwTitle = $('.wk-pw-title', pw);
+    const dossier = $('.wk-dossier', dv), dTitle = $('#wk-d-title'), dBody = $('.wk-d-body', dv), dClose = $('.wk-d-close', dv);
+    const codec = () => import('./works-lock.js?v=works3d-20261203');
+    const decode = async (btn, pass) => (await codec()).decodeLocked(btn.dataset.lock, pass, btn.dataset.salt);
+    let pass = null, target = null, openBtn = null, back = null;
+
+    // 閉じるアニメーション中に開き直しても、古い「閉じる」タイマーで隠さない
+    const seq = new WeakMap();
+    const bump = (veil) => { const n = (seq.get(veil) || 0) + 1; seq.set(veil, n); return n; };
+    const show = (veil) => { bump(veil); veil.hidden = false; void veil.offsetWidth; veil.classList.add('is-show'); };
+    const hide = (veil, after) => {
+      const n = bump(veil);
+      veil.classList.remove('is-show');
+      setTimeout(() => { if (seq.get(veil) === n) { veil.hidden = true; after?.(); } }, reduced ? 0 : 450);
+    };
+
+    function openPw(btn) {
+      target = btn; back = btn;
+      pwTitle.textContent = btn.dataset.title;
+      pwErr.textContent = ''; pwInput.value = '';
+      show(pw);
+      setTimeout(() => pwInput.focus(), 120);
+    }
+    function closePw(restore = true) {
+      hide(pw);
+      if (restore) back?.focus({ preventScroll: true });
+    }
+    // 小さな作品の位置から、ファイルが手前に開いてくるように見せる
+    const fromTransform = (btn) => {
+      const r = $('.wk-wrap', btn).getBoundingClientRect();
+      return `translate(-50%,-50%) translate(${r.left + r.width / 2 - innerWidth / 2}px,${r.top + r.height / 2 - innerHeight / 2}px) scale(.16) rotateX(28deg)`;
+    };
+    function openDossier(btn, markup) {
+      openBtn = btn; back = btn;
+      btn.closest('.wk-slot').classList.add('is-opening');
+      dTitle.textContent = btn.dataset.title;
+      dBody.innerHTML = markup;
+      bump(dv);
+      dv.hidden = false;
+      dossier.scrollTop = 0;
+      dossier.style.transition = 'none';
+      dossier.style.opacity = '0';
+      dossier.style.transform = fromTransform(btn);
+      void dossier.offsetWidth;
+      html.classList.add('is-locked');
+      setTimeout(() => {
+        dv.classList.add('is-show');
+        dossier.style.transition = '';
+        dossier.style.opacity = '1';
+        dossier.style.transform = 'translate(-50%,-50%)';
+        dClose.focus({ preventScroll: true });
+      }, reduced ? 0 : 380);
+    }
+    function closeDossier() {
+      if (!openBtn) return;
+      const btn = openBtn;
+      openBtn = null;
+      dossier.style.transform = fromTransform(btn);
+      dossier.style.opacity = '0';
+      html.classList.remove('is-locked');
+      // 閉じたら復元した本文をDOMから外す
+      hide(dv, () => { dBody.innerHTML = ''; });
+      setTimeout(() => { if (openBtn !== btn) btn.closest('.wk-slot').classList.remove('is-opening'); }, reduced ? 0 : 450);
+      btn.focus({ preventScroll: true });
+    }
+    const markUnlocked = () => lockBtns.forEach((b) => {
+      b.closest('.wk-slot').classList.add('is-unlocked');
+      const s = $('[data-wk-state]', b);
+      if (s) s.textContent = 'Unlocked';
+    });
+
+    lockBtns.forEach((btn) => btn.addEventListener('click', async () => {
+      if (pass) {
+        const markup = await decode(btn, pass);
+        if (markup != null) return openDossier(btn, markup);
+      }
+      openPw(btn);
+    }));
+    pwForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p = pwInput.value.trim();
+      const markup = p && target ? await decode(target, p) : null;
+      if (markup == null) {
+        pwErr.textContent = 'パスワードが違います';
+        pwCard.classList.remove('is-shake'); void pwCard.offsetWidth; pwCard.classList.add('is-shake');
+        pwInput.select();
+        return;
+      }
+      pass = p; // 解錠状態はこのページを開いている間だけ（保存しない）
+      markUnlocked();
+      closePw(false);
+      setTimeout(() => openDossier(target, markup), reduced ? 0 : 420); // 先にシャックルを外す
+    });
+    $('.wk-pw-cancel', pw).addEventListener('click', () => closePw());
+    pw.addEventListener('click', (e) => { if (e.target === pw) closePw(); });
+    dClose.addEventListener('click', closeDossier);
+    dv.addEventListener('click', (e) => { if (e.target === dv) closeDossier(); });
+    addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!pw.hidden && pw.classList.contains('is-show')) closePw();
+      else if (openBtn) closeDossier();
+    });
+  }
 }
 
 /* ------------------------------------------------------------------ services: 3Dモデル（近づいたら読み込む） */

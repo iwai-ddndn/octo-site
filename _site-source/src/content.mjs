@@ -5,6 +5,7 @@
 // どの経路でも同じ形（下の normalizeWork の戻り値）に揃えるので、テンプレート側は出どころを意識しない。
 import { readFileSync, existsSync } from 'node:fs';
 import * as local from './data.mjs';
+import { richText } from './rich-text.mjs';
 
 const DIMS = JSON.parse(readFileSync(new URL('./dims.json', import.meta.url)));
 const CATEGORY_KEYS = Object.keys(local.categories);
@@ -24,7 +25,6 @@ function cmsImage(img) {
   return { src: `${img.url}?fm=webp&q=82&w=1800`, w: img.width, h: img.height, remote: true };
 }
 
-const lines = (v) => (Array.isArray(v) ? v : String(v || '').split(/\r?\n|,\s*/)).map((s) => s.trim()).filter(Boolean);
 const first = (v) => (Array.isArray(v) ? v[0] : v);
 // Optional plain-text fields may be absent or contain only whitespace.
 const plain = (v) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '';
@@ -33,11 +33,19 @@ function normalizeLocal(w) {
   return {
     ...w,
     cover: localImage(w.cover),
-    gallery: (w.gallery || []).map((g) => localImage(g)),
+    gallery: (w.gallery || []).map((g) => localImage(g)).filter(Boolean),
     featured: w.featured !== false,
+    locked: w.locked === true,
+    body: richText(w.body),
+    lead: w.lead || '',
+    sections: w.sections || [],
   };
 }
 
+// microCMS works の確定スキーマ（9項目）: title / category / slug / cover / gallery / body / featured / order / locked。
+// subtitle / client / year / url / role は CMS から削除したため読まない。
+// ⚠ lead / sections は CMS 上は実質未使用（全コンテンツで値なし）。UniEnter のベタ書き詳細（unienter-detail.mjs）が
+//   同じ形で現役利用しているため、今回は正規化とテンプレートに残している。
 function normalizeCms(c) {
   const category = first(c.category);
   if (!CATEGORY_KEYS.includes(category)) console.warn(`[cms] unknown category "${category}" in ${c.id}`);
@@ -46,16 +54,15 @@ function normalizeCms(c) {
     sample: !!c.sample,
     featured: c.featured !== false,
     title: c.title,
-    subtitle: c.subtitle || '',
-    client: c.client || '',
-    year: String(c.year || ''),
     category,
-    role: lines(c.role),
     cover: cmsImage(c.cover),
     gallery: (c.gallery || []).map(cmsImage).filter(Boolean),
     lead: plain(c.lead),
     sections: (c.sections || []).filter(Boolean).map((s) => ({ h: plain(s.heading ?? s.h), p: plain(s.body ?? s.p) })).filter((s) => s.h || s.p),
-    url: c.url || '',
+    // リッチエディタ（任意）。サニタイズ済みHTMLで、詳細では sections より優先して表示する
+    body: richText(c.body),
+    // 鍵付き作品（任意）。TOPのグリッドにだけ並び、詳細ページ・一覧には出さない
+    locked: c.locked === true,
   };
 }
 
@@ -72,8 +79,8 @@ async function fetchCms(endpoint, { list = true } = {}) {
   };
   if (!list) return get('');
   const all = [];
-  // 並び順は数値フィールド order（昇順）→ 年（降順）。order 未定義のAPIなら公開日順にフォールバック
-  let orders = 'order,-year';
+  // 並び順は数値フィールド order（昇順）。order 未定義のAPI（HTTP 400）なら公開日順にフォールバック
+  let orders = 'order';
   try { await get(`?limit=1&orders=${orders}`); } catch (error) {
     if (error.status !== 400) throw error;
     orders = '-publishedAt';
@@ -115,13 +122,18 @@ export async function loadContent() {
   const bad = works.filter((w) => !w.slug || !w.title || !CATEGORY_KEYS.includes(w.category));
   if (bad.length) throw new Error(`[content] slug/title/category が不正な作品があります: ${bad.map((w) => w.slug || w.title).join(', ')}`);
 
-  return { ...local, works, copy, source };
+  // 鍵付き作品の閲覧パスワードはソースに置かず、ビルド時の環境変数 WORKS_PASSWORD から読む（本番は GitHub Secrets）。
+  // 未設定時はローカルプレビュー用の仮の値。公開ビルドでは assertPublishable が未設定を止める。
+  const WORKS_PASSWORD = process.env.WORKS_PASSWORD || 'local-preview';
+  return { ...local, works, copy, source, WORKS_PASSWORD };
 }
 
 // Connectivity and editorial readiness are separate: zero published works is a valid API result.
 export function assertPublishable(content) {
   if (!content.works.length) throw new Error('[publish] No published works; keep the current live site unchanged.');
   if (content.works.some((w) => w.sample)) throw new Error('[publish] Sample works present; publication blocked.');
+  // 鍵付き作品をローカル用の仮パスワードでエンコードしたまま公開しない
+  if (content.works.some((w) => w.locked && w.featured) && !process.env.WORKS_PASSWORD) throw new Error('[publish] WORKS_PASSWORD is required for locked works.');
   const required = (process.env.CMS_REQUIRED_IDS || '').split(',').filter(Boolean);
   if (required.some(id => !content.works.some(w => w.slug === id))) throw new Error('[publish] Required published works are missing.');
   if (content.works.some(w => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(w.slug))) throw new Error('[publish] Invalid work URL.');

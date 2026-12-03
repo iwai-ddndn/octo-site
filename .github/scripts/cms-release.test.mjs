@@ -18,11 +18,12 @@ function build(contents, status=200, options={}) {
     const homepage = join(dir,'_site-source/public/index.html');
     writeFileSync(homepage,'EXISTING SITE');
     const preload = `globalThis.fetch = async (url, opts) => {\n`+
-      `if (!url.startsWith('https://oc-to.microcms.io/api/v1/works?') || opts.redirect !== 'error') throw new Error('unexpected request');\n`+
+      `if (!url.startsWith('https://oc-to.microcms.io/api/v1/works?') || !/[?&]orders=order(&|$)/.test(url) || opts.redirect !== 'error') throw new Error('unexpected request');\n`+
       (options.networkError ? `throw new Error('private network detail');` : `return new Response(${JSON.stringify(JSON.stringify({contents,totalCount:contents.length}))}, {status:${status},headers:{'Content-Type':'application/json'}});`)+'\n};';
     writeFileSync(join(dir,'fake-api.mjs'),preload);
     const result=spawnSync(process.execPath,['--import',join(dir,'fake-api.mjs'),join(dir,'.github/scripts/build-cms-release.mjs')],{
-      encoding:'utf8',env:{PATH:process.env.PATH,MICROCMS_SERVICE_DOMAIN:'oc-to',MICROCMS_API_KEY:options.missingKey?'':'synthetic-test-only',CMS_REQUIRED_IDS:(options.required || required).join(',')}
+      encoding:'utf8',env:{PATH:process.env.PATH,MICROCMS_SERVICE_DOMAIN:'oc-to',MICROCMS_API_KEY:options.missingKey?'':'synthetic-test-only',CMS_REQUIRED_IDS:(options.required || required).join(','),
+        ...(options.password?{WORKS_PASSWORD:options.password}:{})}
     });
     return {status:result.status,stdout:result.stdout,stderr:result.stderr,home:readFileSync(homepage,'utf8'),details:required.map(id=>{
       const p=join(dir,'_site-source/public/works',id,'index.html');return existsSync(p)?readFileSync(p,'utf8'):null;
@@ -156,3 +157,56 @@ test('preview refuses unlabelled records and slug overrides before writing outpu
   assert.doesNotMatch(r.details[1],/unienter-media|teaser-16x9/);
   assert.doesNotMatch(r.home,/<video|web-01-hero/);
  });
+
+test('rich body replaces sections, keeps YouTube responsive and drops unsafe markup',()=>{
+  const body='<h1 onclick="x()">DUMMY heading</h1><p>Body text<script>alert(1)</script></p>'+
+    '<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><iframe src="https://evil.example/x"></iframe>'+
+    '<p><a href="javascript:alert(1)">bad link</a><img src="x" onerror="alert(2)"></p>';
+  const r=build([{...works[1],body,sections:[{heading:'HIDDEN_SECTION',body:'hidden'}]}],200,{required:['studio-holiday']});
+  assert.equal(r.status,0,r.stderr);
+  const html=r.details[1];
+  assert.match(html,/class="work-rich"/);
+  assert.match(html,/<h2>DUMMY heading<\/h2>/);
+  assert.match(html,/class="rt-embed"><iframe src="https:\/\/www.youtube-nocookie.com\/embed\/abcdefghijk"/);
+  assert.doesNotMatch(html,/HIDDEN_SECTION|<script>alert|evil\.example|javascript:|onclick|onerror/);
+});
+
+test('locked works stay off detail pages and are not readable in the home HTML',async()=>{
+  const {decodeLocked}=await import(new URL('../../_site-source/public/assets/js/works-lock.js',import.meta.url));
+  const password='synthetic-test-password';
+  const gallery=[{url:'https://images.microcms-assets.io/assets/locked-phone.png',width:750,height:1500}];
+  const r=build(works.map((w,i)=>i===2?{...w,locked:true,gallery,lead:'SECRET_LEAD_TEXT',body:'<p>SECRET_BODY_TEXT</p>'}:w),200,{password});
+  assert.equal(r.status,0,r.stderr);
+  assert.equal(r.details[2],null);
+  assert.doesNotMatch(r.home,/SECRET_LEAD_TEXT|SECRET_BODY_TEXT|works\/graphic\/|locked-phone|class="wk-pn/);
+  assert.match(r.home,/class="wk-slot is-locked"/);
+  const payload=r.home.match(/data-salt="graphic" data-lock="([^"]+)"/)[1];
+  assert.match(decodeLocked(payload,password,'graphic'),/SECRET_LEAD_TEXT[\s\S]*SECRET_BODY_TEXT/);
+  assert.equal(decodeLocked(payload,'wrong-password','graphic'),null);
+  assert.equal(decodeLocked(payload,'local-preview','graphic'),null);
+  for(const html of r.details.filter(Boolean)) assert.doesNotMatch(html,/works\/graphic\//);
+});
+
+test('locked works are never published with the local preview password',()=>{
+  const r=build(works.map((w,i)=>i===2?{...w,locked:true,lead:'SECRET_LEAD_TEXT'}:w));
+  assert.equal(r.status,1);assert.equal(r.home,'EXISTING SITE');
+  assert.match(r.stderr,/WORKS_PASSWORD is required for locked works/);
+});
+
+test('removed CMS fields (subtitle/client/year/role/url) are not rendered',()=>{
+  const r=build(works.map(w=>({...w,subtitle:'OLD_SUBTITLE',client:'OLD_CLIENT',year:'OLD_YEAR',role:'OLD_ROLE',url:'https://old.example/'})));
+  assert.equal(r.status,0,r.stderr);
+  for(const html of [r.home,...r.details.slice(1)]) assert.doesNotMatch(html,/OLD_SUBTITLE|OLD_CLIENT|OLD_YEAR|OLD_ROLE|old\.example|<dt>(Client|Year|Role|Link)<\/dt>/);
+});
+
+test('gallery[0] becomes the phone screen next to the main object; later images stay behind',()=>{
+  const img=(n,w,h)=>({url:`https://images.microcms-assets.io/assets/${n}.png`,width:w,height:h});
+  const r=build(works.map((w,i)=>i===1?{...w,cover:img('cover-main',1200,800),gallery:[img('phone-screen',750,1500),img('back-page',1200,800)]}:w));
+  assert.equal(r.status,0,r.stderr);
+  const slot=r.home.match(/<li class="wk-slot"[^>]*>\s*<a class="wk-hit" href="works\/studio-holiday\/"[\s\S]*?<\/li>/)[0];
+  assert.match(slot,/class="wk-pn is-[lr]"[\s\S]*class="wk-pn-screen"><img src="https:\/\/images\.microcms-assets\.io\/assets\/phone-screen\.png/);
+  assert.match(slot,/class="wk-layer wk-l1"><img src="[^"]*back-page\.png/);
+  assert.doesNotMatch(slot,/wk-layer[^>]*><img src="[^"]*phone-screen/);
+  // gallery の無い作品にはスマホを出さない
+  assert.equal((r.home.match(/class="wk-pn /g)||[]).length,1);
+});

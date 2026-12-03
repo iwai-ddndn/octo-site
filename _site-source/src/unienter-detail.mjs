@@ -12,6 +12,8 @@ export function unienterDetail(work) {
       { h: '日々の入力に寄り添う', p: 'アプリ版とWeb版の対象を個別に選択でき、日本語の変換中と判断したEnterは書き換えない設計です。Swift・AppKitとSwiftUIで実装し、入力した文章は記録・保存・送信しません。macOS 13以降、14日間無料、1,480円の買い切り。最新の対応範囲と公開情報は公式サイトへ。' },
     ],
     gallery: [],
+    // 編集済みの本文（sections）を優先し、CMSの body で置き換わらないようにする
+    body: '',
   };
 }
 export const unienterMedia = `
