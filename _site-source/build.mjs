@@ -4,6 +4,7 @@ import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { loadContent, assertPublishable } from './src/content.mjs';
 import { unienterDetail, unienterMedia } from './src/unienter-detail.mjs';
 import { encodeLocked } from './public/assets/js/works-lock.js';
+import { kindOf, checkLayout } from './public/assets/js/works-layout.js';
 
 const content = await loadContent();
 // Check before any output writes. Local design previews remain available.
@@ -12,7 +13,7 @@ const { site, services, profile, works: allWorks, categories, copy, source, WORK
 // 鍵付き作品はTOPのグリッドにだけ並ぶ（本文はエンコードして埋め込む）。一覧・詳細ページ・件数には含めない
 const works = allWorks.filter((w) => !w.locked);
 const featured = allWorks.filter((w) => w.featured);
-const V = 'works3d-rail-20261203'; // CSS/JSのキャッシュ更新用
+const V = 'works3d-drift-20261204'; // CSS/JSのキャッシュ更新用
 const DIMS = JSON.parse(readFileSync(new URL('./src/dims.json', import.meta.url)));
 
 const OUT = new URL('./public/', import.meta.url).pathname;
@@ -214,7 +215,16 @@ const workCard = (w, i, base, variant = '', style = '') => `<article class="card
   </a>
 </article>`;
 
-// ---------- Home: Selected Works（浮かぶ3Dオブジェクトの横スクロール） ----------
+// ---------- Home: Selected Works ----------
+// 表示は2通り。どちらも下の同じ DOM（1作品＝1つの li.wk-slot）から作る。
+//   (A) WebGL が使えるとき: 3D のドリフト・ストリーム（public/assets/js/works3d.js）。li の data-* を読んで
+//       1作品＝1オブジェクトを組み、帯に並べる。このとき下のリンク／ボタンは「作品の一覧」として下端に並ぶ。
+//       data-kind（形）: web=ノートPC / app=タブレット / book=本 / file=鍵付き。data-cover=前面の画像、data-phone=スマホの画面。
+//       形と並べ方の規則は public/assets/js/works-layout.js（ブラウザと共有。ビルド時に配置を検証する）。
+//   (B) 使えないとき: 以下の CSS 3D の横スクロール（フォールバック）。
+// 鍵付き作品の li には画像の URL を書き出さない（本文と同じく、解錠するまで HTML に現れない）。
+//
+// (B) の構造:
 // カード（li > a/button）全体が平面のクリック領域。3D はカード内の .wk-wrap から始まり、中身は pointer-events:none。
 // 前面＝cover（象徴画像）。背表紙・小口・天地の厚みと、gallery 2〜3枚目の「重なるページ」は後ろで支える構造。
 // gallery 1枚目はメインの隣に立つスマートフォンの画面になる（同じ浮遊・揺れ・リンクに乗る）。
@@ -289,6 +299,24 @@ function groundVars(w, i) {
   const cx = w.gallery.length ? dir * 16 : 0;
   return `--gw:${W}px;--gb:${H / 2}px;--cx:${cx}px;--pnx:${-dir * (W / 2 - 2) + cx}px`;
 }
+// 3D シーン（works3d.js）が読むデータ。cover＝前面、gallery の1枚目＝スマホの画面（CMS.md の運用ルール）
+const hasPhone = (w) => !w.locked && w.gallery.length > 0;
+function sceneAttrs(w, base) {
+  const a = [` data-slug="${esc(w.slug)}"`, ` data-kind="${kindOf(w)}"`];
+  if (w.cover) a.push(` data-cover="${esc(imgSrc(w.cover, base))}"`, w.cover.w && w.cover.h ? ` data-cw="${w.cover.w}" data-ch="${w.cover.h}"` : '');
+  if (hasPhone(w)) a.push(` data-phone="${esc(imgSrc(w.gallery[0], base))}"`);
+  return a.join('');
+}
+// 帯の配置をビルド時に解いて確かめる（足跡の重なり・不正な値）。表示の検証なので、問題があっても公開は止めずに警告する
+function checkWorksLayout() {
+  if (!featured.length) return;
+  try {
+    const issues = checkLayout(featured.map((w) => ({ slug: w.slug, category: w.category, locked: w.locked, phone: hasPhone(w), cw: w.cover?.w, ch: w.cover?.h })));
+    if (issues.length) console.warn(`[works3d] layout check: ${issues.join('; ')}`);
+  } catch (error) {
+    console.warn(`[works3d] layout check failed: ${error.message}`);
+  }
+}
 function workSlot(w, i, base) {
   const oy = WK_OY[i % WK_OY.length];
   const anim = swayVars(i);
@@ -298,13 +326,13 @@ function workSlot(w, i, base) {
         <span class="wk-label"><span class="wk-no mono">${pad(i + 1)}</span><span class="wk-ttl">${esc(w.title)}</span><span class="wk-kind mono">${kind}</span></span>`;
   const pos = `--oy:${oy}px;${groundVars(w, i)}`;
   if (w.locked) {
-    return `<li class="wk-slot is-locked" style="${pos}">
+    return `<li class="wk-slot is-locked" data-slug="${esc(w.slug)}" data-kind="file" style="${pos}">
       <button class="wk-hit" type="button" data-cursor="Open" aria-haspopup="dialog" aria-label="${esc(w.title)}（非公開・パスワードが必要）" data-title="${esc(w.title)}" data-salt="${esc(w.slug)}" data-lock="${encodeLocked(lockedDetail(w, ''), WORKS_PASSWORD, w.slug)}">
         ${inner(LOCKED_OBJECT, `${LOCK_ICON}<span data-wk-state>Locked</span>`)}
       </button>
     </li>`;
   }
-  return `<li class="wk-slot" style="${pos}">
+  return `<li class="wk-slot"${sceneAttrs(w, base)} style="${pos}">
       <a class="wk-hit" href="${base}works/${w.slug}/" data-cursor="View" aria-label="${esc(w.title)} — ${esc(categories[w.category] || '')}">
         ${inner(workObject(w, i, base), esc(categories[w.category] || ''))}
       </a>
@@ -382,6 +410,7 @@ function home() {
   </div>
   <div class="wk-foot">
     <p class="wk-hint mono" aria-hidden="true">${esc(copy.worksLead)}</p>
+    <p class="wk-hint wk-hint-3d mono" aria-hidden="true">${esc(copy.worksLead3d)}</p>
     <p class="wk-nav" hidden>
       <button class="wk-nav-btn" type="button" data-dir="-1" aria-label="前の作品へ" data-cursor="Prev"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
       <button class="wk-nav-btn" type="button" data-dir="1" aria-label="次の作品へ" data-cursor="Next"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
@@ -538,6 +567,7 @@ const write = (p, html) => {
   mkdirSync(OUT + p.replace(/[^/]*$/, ''), { recursive: true });
   writeFileSync(OUT + p, html);
 };
+checkWorksLayout();
 write('index.html', home());
 write('works/index.html', worksIndex());
 works.forEach((w, i) => write(`works/${w.slug}/index.html`, workPage(w, i)));
