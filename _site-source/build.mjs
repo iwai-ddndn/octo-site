@@ -234,7 +234,7 @@ function objSize(img) {
 // 背面レイヤーと反対側（--dir の逆）に、メインより手前へ出して立てる
 const PHONE_DEPTH = [0, 1.6, 3.2, 4.8];
 function phoneObject(img, ry, base) {
-  return `<span class="wk-pn ${ry > 0 ? 'is-l' : 'is-r'}" style="--ry:${ry}deg">${PHONE_DEPTH.map((n) => `<i class="wk-pn-body" ${z(n)}></i>`).join('')}<span class="wk-pn-face" ${z(6.4)}><span class="wk-pn-screen">${wkImg(img, base)}<i class="wk-pn-notch"></i><i class="wk-gloss"></i></span></span></span>`;
+  return `<span class="wk-pn ${ry > 0 ? 'is-l' : 'is-r'}" style="--ry:${ry}deg;--dir:${ry > 0 ? 1 : -1}">${PHONE_DEPTH.map((n) => `<i class="wk-pn-body" ${z(n)}></i>`).join('')}<span class="wk-pn-face" ${z(6.4)}><span class="wk-pn-screen">${wkImg(img, base)}<i class="wk-pn-notch"></i><i class="wk-gloss"></i></span></span></span>`;
 }
 function workObject(w, i, base) {
   const [W, H] = objSize(w.cover);
@@ -278,13 +278,25 @@ function swayVars(i) {
     `--sy:${(sgn(a) * (2.2 + c * 1.6)).toFixed(2)}deg`,
   ].join(';');
 }
+// 接地影と配置の寸法（すべて拡大前の px。CSS で --wk-s を掛ける）
+// --gw: 本体の足元の幅 / --gb: 本体中心から下端まで / --cx: 構図の横ずらし / --pnx: スマホの中心（影用）
+// スマホは本体の外へ約 39px 張り出し、背面レイヤーは反対側へ約 7px しか出ないので、
+// スマホ付きは構図ごとレイヤー側へ 16px 寄せて左右の張り出しを揃える（そのぶんカードいっぱいまで拡大できる）
+function groundVars(w, i) {
+  if (w.locked) return '--gw:180px;--gb:70px;--cx:0px';
+  const [W, H] = objSize(w.cover);
+  const dir = WK_RY[i % WK_RY.length] > 0 ? 1 : -1;
+  const cx = w.gallery.length ? dir * 16 : 0;
+  return `--gw:${W}px;--gb:${H / 2}px;--cx:${cx}px;--pnx:${-dir * (W / 2 - 2) + cx}px`;
+}
 function workSlot(w, i, base) {
   const oy = WK_OY[i % WK_OY.length];
   const anim = swayVars(i);
-  const inner = (obj, kind) => `<span class="wk-ground" style="${anim}"></span>
+  const pnShadow = !w.locked && w.gallery.length ? '<i class="wk-g-pn"></i>' : '';
+  const inner = (obj, kind) => `<span class="wk-ground" style="${anim}">${pnShadow}</span>
         <span class="wk-wrap"><span class="wk-float" style="${anim}"><span class="wk-sway"><span class="wk-lift"><span class="wk-scale">${obj}</span></span></span></span></span>
         <span class="wk-label"><span class="wk-no mono">${pad(i + 1)}</span><span class="wk-ttl">${esc(w.title)}</span><span class="wk-kind mono">${kind}</span></span>`;
-  const pos = `--oy:${oy}px`;
+  const pos = `--oy:${oy}px;${groundVars(w, i)}`;
   if (w.locked) {
     return `<li class="wk-slot is-locked" style="${pos}">
       <button class="wk-hit" type="button" data-cursor="Open" aria-haspopup="dialog" aria-label="${esc(w.title)}（非公開・パスワードが必要）" data-title="${esc(w.title)}" data-salt="${esc(w.slug)}" data-lock="${encodeLocked(lockedDetail(w, ''), WORKS_PASSWORD, w.slug)}">

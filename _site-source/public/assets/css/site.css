@@ -548,16 +548,20 @@ html.is-loading .loader { display: block; }
 .wk-stage::-webkit-scrollbar-track { background: transparent; }
 .wk-scene {
   /* --wk-cw: カード幅（＝クリック領域）。--wk-s: オブジェクトの拡大率（main.js がカード幅から算出。下は初期値） */
-  --wk-cw: clamp(300px, 31vw, 480px); --wk-s: 1.4;
-  display: flex; gap: clamp(12px, 2vw, 32px); width: max-content;
+  --wk-cw: clamp(320px, 34vw, 540px); --wk-s: 1.6;
+  /* 影の色: 紙の上に落ちる、彩度を落とした暖色の暗部（オレンジの照り返しにしない） */
+  --wk-sh: 52, 34, 18;
+  display: flex; gap: clamp(4px, 0.6vw, 10px); width: max-content;
   /* 上下の余白は浮遊・ホバーで持ち上がる分。overflow で切れないように確保する */
   padding: clamp(20px, 3vw, 40px) var(--g) 18px;
 }
-.wk-slot { position: relative; flex: 0 0 var(--wk-cw); scroll-snap-align: start; }
+/* --k: 作品ごとの追加倍率（鍵付きファイルは本体が小さいので一回り大きく） */
+.wk-slot { --k: 1; position: relative; flex: 0 0 var(--wk-cw); scroll-snap-align: start; }
+.wk-slot.is-locked { --k: 1.15; }
 /* カード全体がクリック領域（平面）。3D 表現はこの中の .wk-wrap から始まり、ポインターを受けない */
 .wk-hit {
   position: relative; display: flex; flex-direction: column; align-items: center;
-  width: 100%; height: 100%; padding: 12px 10px 18px; text-align: center;
+  width: 100%; height: 100%; padding: 12px 4px 18px; text-align: center;
   color: var(--blue-ink); border-radius: 24px; -webkit-tap-highlight-color: transparent;
   transition: background-color 0.4s var(--ease);
 }
@@ -567,7 +571,10 @@ html.is-loading .loader { display: block; }
 .wk-ground, .wk-wrap, .wk-label { pointer-events: none; }
 .wk-wrap {
   position: relative; display: flex !important; align-items: center; justify-content: center;
-  width: 100%; height: calc(210px * var(--wk-s)); perspective: 1400px; perspective-origin: 50% 30%;
+  /* 本体の中心は上から 139×s（上 26×s は背面レイヤーが持ち上がる分、下はスマホの足元と接地影の分。拡大しても見切れない）。
+     遠近は拡大率に比例させ、大きくしても歪み方が変わらないようにする */
+  width: 100%; height: calc(252px * var(--wk-s)); padding-top: calc(26px * var(--wk-s));
+  perspective: max(1000px, calc(880px * var(--wk-s))); perspective-origin: 50% 30%;
   translate: 0 var(--oy, 0px);
 }
 .wk-float, .wk-sway, .wk-lift, .wk-scale, .wk-obj, .wk-box, .wk-file, .wk-fd-back, .wk-fd-front, .wk-lock { transform-style: preserve-3d; }
@@ -577,7 +584,7 @@ html.is-loading .loader { display: block; }
 .wk-lift { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .wk-hit:hover .wk-lift, .wk-hit:focus-visible .wk-lift { transform: translateZ(26px) translateY(-6px); }
 .wk-slot.is-opening .wk-lift { transform: translateZ(48px) translateY(-12px); }
-.wk-scale { transform: scale(var(--wk-s)); }
+.wk-scale { translate: calc(var(--cx, 0px) * var(--wk-s) * var(--k)) 0; transform: scale(calc(var(--wk-s) * var(--k))); }
 @keyframes wk-float {
   0%, 100% { transform: translate3d(0, 0, 0) rotateZ(calc(var(--rz, 0deg) * -1)); }
   50% { transform: translate3d(0, -10px, 4px) rotateZ(var(--rz, 0deg)); }
@@ -586,13 +593,42 @@ html.is-loading .loader { display: block; }
   0%, 100% { transform: rotateX(calc(-7deg + var(--sx, 1.5deg))) rotateY(calc(var(--sy, 3deg) * -1)); }
   50% { transform: rotateX(calc(-7deg - var(--sx, 1.5deg))) rotateY(var(--sy, 3deg)); }
 }
+/* 接地影: 本体の下端（--gb）の少し下を原点に、2層で落とす。
+   ::after＝コンタクト（足元の狭く濃い影）、::before＝アンビエント（広く淡い半影）、.wk-g-pn＝スマホの足元。
+   光源は左上（前面のハイライトと同じ）なので、影はわずかに右へずらす。浮くとコンタクトは薄く縮み、半影は広がる */
 .wk-ground {
-  position: absolute; left: 50%; top: calc(12px + 190px * var(--wk-s)); width: calc(150px * var(--wk-s)); height: calc(22px * var(--wk-s)); margin-left: calc(-75px * var(--wk-s));
-  border-radius: 50%; background: radial-gradient(closest-side, rgba(150, 70, 20, 0.22), rgba(150, 70, 20, 0)); filter: blur(3px);
-  translate: 0 var(--oy, 0px); animation: wk-shadow var(--dur, 7s) ease-in-out var(--delay, 0s) infinite;
+  --u: calc(var(--wk-s) * var(--k)); /* 1 ローカルpx の実寸 */
+  position: absolute; left: 50%; top: calc(12px + 139px * var(--wk-s) + (var(--gb, 90px) + 10px) * var(--u)); width: 0; height: 0;
+  margin-left: calc(var(--cx, 0px) * var(--u)); translate: 0 var(--oy, 0px);
+  transition: opacity 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.wk.is-off .wk-float, .wk.is-off .wk-sway, .wk.is-off .wk-ground { animation-play-state: paused; }
-@keyframes wk-shadow { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.86); } }
+.wk-ground::before, .wk-ground::after, .wk-g-pn {
+  content: ''; position: absolute; border-radius: 50%;
+  animation: var(--wk-ga, wk-ambient) var(--dur, 7s) ease-in-out var(--delay, 0s) infinite;
+}
+.wk-ground::before {
+  left: calc(var(--gw, 200px) * -0.62 * var(--u) + 7px * var(--u)); top: calc(-16px * var(--u));
+  width: calc(var(--gw, 200px) * 1.24 * var(--u)); height: calc(32px * var(--u));
+  background: radial-gradient(closest-side, rgba(var(--wk-sh), 0.2), rgba(var(--wk-sh), 0.08) 55%, rgba(var(--wk-sh), 0)); filter: blur(calc(5px * var(--u)));
+}
+.wk-ground::after, .wk-g-pn {
+  --wk-ga: wk-contact;
+  background: radial-gradient(closest-side, rgba(var(--wk-sh), 0.42), rgba(var(--wk-sh), 0.16) 60%, rgba(var(--wk-sh), 0)); filter: blur(calc(1.5px * var(--u)));
+}
+.wk-ground::after {
+  left: calc(var(--gw, 200px) * -0.36 * var(--u) + 3px * var(--u)); top: calc(-5px * var(--u));
+  width: calc(var(--gw, 200px) * 0.72 * var(--u)); height: calc(10px * var(--u));
+}
+/* スマホは本体より手前・下端も 18px 低いので、その足元に小さく濃い影を別に置く */
+.wk-g-pn {
+  left: calc((var(--pnx, 0px) - var(--cx, 0px) - 24px + 2px) * var(--u)); top: calc(14px * var(--u));
+  width: calc(48px * var(--u)); height: calc(8px * var(--u));
+}
+.wk-hit:hover .wk-ground, .wk-hit:focus-visible .wk-ground { opacity: 0.72; }
+.wk-slot.is-opening .wk-ground { opacity: 0.5; }
+.wk.is-off .wk-float, .wk.is-off .wk-sway, .wk.is-off .wk-ground::before, .wk.is-off .wk-ground::after, .wk.is-off .wk-g-pn { animation-play-state: paused; }
+@keyframes wk-contact { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.84); } }
+@keyframes wk-ambient { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.78; transform: scale(1.07); } }
 .wk-label { position: relative; z-index: 2; margin-top: 18px; padding: 0 6px; }
 .wk-no { font-size: 10px; letter-spacing: 0.06em; opacity: 0.6; }
 .wk-ttl {
@@ -621,17 +657,36 @@ html.is-loading .loader { display: block; }
 .wk-front { transform: translateZ(calc(var(--d) / 2)); background: var(--paper); overflow: hidden; border-radius: 2px 4px 4px 2px; }
 .wk-back { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); background: var(--wk-wh-2); }
 .wk-left, .wk-right { width: var(--d); height: var(--h); left: calc((var(--w) - var(--d)) / 2); }
-/* 背表紙: オレンジ */
+/* 面ごとの明暗（光源は左上・やや手前）: 天＝いちばん明るい／背表紙（左）＝明るい／小口（右）＝落とす／地＝最も暗い。
+   紙の重なりは細かく・低コントラストに（粗い縞はバーコード状に見えて安っぽく、拡大でモアレも出る） */
+/* 背表紙: マットなオレンジ。丸みのある背として、前面側の稜にだけ光を受け、奥と天地へ落ちる */
 .wk-left {
   transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
-  background: linear-gradient(180deg, #ff7a3d, var(--wk-or) 55%, var(--wk-or-2));
-  box-shadow: inset 3px 0 4px rgba(255, 255, 255, 0.25), inset -3px 0 4px rgba(0, 0, 0, 0.1);
+  background:
+    linear-gradient(180deg, rgba(255, 236, 220, 0.16), rgba(255, 236, 220, 0) 22%, rgba(var(--wk-sh), 0) 70%, rgba(var(--wk-sh), 0.16)),
+    linear-gradient(90deg, var(--wk-or-2) 0%, var(--wk-or) 45%, #ff6a26 82%, #ff7d42 100%);
+  box-shadow: inset -1px 0 0 rgba(255, 228, 205, 0.55);
 }
-/* 小口・天地: 紙の重なり */
-.wk-right { transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); background: repeating-linear-gradient(90deg, #fbf9f3 0 1.2px, #e6e1d6 1.2px 2.2px); }
-.wk-top, .wk-bottom { width: var(--w); height: var(--d); top: calc((var(--h) - var(--d)) / 2); background: repeating-linear-gradient(0deg, #fbf9f3 0 1.2px, #e6e1d6 1.2px 2.2px); }
-.wk-top { transform: rotateX(90deg) translateZ(calc(var(--h) / 2)); }
-.wk-bottom { transform: rotateX(-90deg) translateZ(calc(var(--h) / 2)); }
+/* 小口・天地: 紙の重なり（0.7px 幅の細い紙目）に面ごとの陰影を重ねる */
+.wk-right, .wk-top, .wk-bottom { --pg: #fbf9f3; --pg-2: #eeeae1; }
+.wk-right {
+  transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+  background:
+    linear-gradient(90deg, rgba(var(--wk-sh), 0.06), rgba(var(--wk-sh), 0.2)),
+    linear-gradient(180deg, rgba(var(--wk-sh), 0) 60%, rgba(var(--wk-sh), 0.1)),
+    repeating-linear-gradient(90deg, var(--pg) 0 0.9px, var(--pg-2) 0.9px 1.6px);
+}
+.wk-top, .wk-bottom { width: var(--w); height: var(--d); top: calc((var(--h) - var(--d)) / 2); }
+.wk-top {
+  transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 45%, rgba(var(--wk-sh), 0.07)),
+    repeating-linear-gradient(0deg, var(--pg) 0 0.9px, #f3f0e8 0.9px 1.6px);
+}
+.wk-bottom {
+  transform: rotateX(-90deg) translateZ(calc(var(--h) / 2));
+  background: linear-gradient(rgba(var(--wk-sh), 0.26), rgba(var(--wk-sh), 0.26)), repeating-linear-gradient(0deg, var(--pg) 0 0.9px, var(--pg-2) 0.9px 1.6px);
+}
 .wk-front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .wk-front.is-empty img { display: none; }
 .wk-hit .wk-ph {
@@ -639,18 +694,35 @@ html.is-loading .loader { display: block; }
   font-family: var(--f-disp); font-stretch: 112%; font-weight: 700; font-size: 18px; line-height: 1.05; letter-spacing: -0.02em; text-align: left;
   color: var(--wk-or); background: radial-gradient(circle, rgba(255, 77, 0, 0.16) 0 30%, transparent 33%) 0 0 / 9px 9px, var(--paper);
 }
+/* 前面の光: 印刷物のマットな面。鏡面ハイライトや白い縁取り（シール状に見える）は使わず、
+   左上からの広く弱い光／下へ向かう緩い減衰／向き（--dir: 右向き＝光から背く）による面全体の明るさ、
+   紙の稜線だけに立つ細いハイライト（上・左）と陰（下・右）で厚みを出す */
 .wk-gloss {
+  --shade: calc(0.03 + var(--dir, 0) * 0.035);
   position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  background: linear-gradient(128deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.08) 34%, rgba(255, 255, 255, 0) 52%), linear-gradient(0deg, rgba(60, 35, 10, 0.1) 0%, rgba(60, 35, 10, 0) 28%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.05);
+  background:
+    linear-gradient(142deg, rgba(255, 251, 243, 0.2) 0%, rgba(255, 251, 243, 0.06) 30%, rgba(255, 251, 243, 0) 50%),
+    linear-gradient(0deg, rgba(var(--wk-sh), 0.12) 0%, rgba(var(--wk-sh), 0.03) 30%, rgba(var(--wk-sh), 0) 55%),
+    radial-gradient(130% 120% at 28% 18%, rgba(var(--wk-sh), 0) 55%, rgba(var(--wk-sh), 0.07) 100%),
+    linear-gradient(rgba(var(--wk-sh), var(--shade)), rgba(var(--wk-sh), var(--shade)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 1px 0 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(var(--wk-sh), 0.14), inset -1px 0 0 rgba(var(--wk-sh), 0.1);
 }
 /* gallery 2〜3枚目: cover の後ろで重なるページ／別画面 */
 .wk-layer {
   position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); padding: 5px; overflow: hidden;
   background: var(--wk-wh); border-radius: 3px; backface-visibility: hidden;
-  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(160, 120, 80, 0.12), 0 8px 18px -8px rgba(150, 70, 20, 0.35);
+  /* 輪郭の締め＋近い影（小さく濃い）＋遠い影（大きく淡い）の3段 */
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(var(--wk-sh), 0.08), 0 2px 3px -1px rgba(var(--wk-sh), 0.14), 0 14px 26px -12px rgba(var(--wk-sh), 0.3);
 }
 .wk-layer img { width: 100%; height: 100%; object-fit: cover; }
+/* 前面の本体に遮られる側（本体のある斜め下）ほど暗く、奥のページほど全体を落とす（環境光の遮蔽） */
+.wk-layer::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background:
+    linear-gradient(calc(var(--dir, 1) * 45deg), rgba(var(--wk-sh), 0.3) 50%, rgba(var(--wk-sh), 0.08) 78%, rgba(var(--wk-sh), 0) 100%),
+    linear-gradient(rgba(var(--wk-sh), var(--dim, 0.03)), rgba(var(--wk-sh), var(--dim, 0.03)));
+}
+.wk-l2 { --dim: 0.08; }
 .wk-hit .wk-layer.is-empty { display: none; }
 .wk-l1 { transform: translate3d(calc(var(--dir) * 22px), -16px, calc(var(--d) * -0.5 - 26px)) rotateZ(calc(var(--dir) * 3deg)) scale(0.94); }
 .wk-l2 { transform: translate3d(calc(var(--dir) * 40px), -30px, calc(var(--d) * -0.5 - 54px)) rotateZ(calc(var(--dir) * 6deg)) scale(0.88); }
@@ -664,10 +736,22 @@ html.is-loading .loader { display: block; }
 .wk-pn.is-l { left: -30px; }
 .wk-pn.is-r { right: -30px; }
 .wk-pn-body, .wk-pn-face { position: absolute; inset: 0; border-radius: 13px; backface-visibility: hidden; }
-.wk-pn-body { background: var(--wk-or-2); }
-.wk-pn-body:first-child { background: var(--wk-or-3); box-shadow: 0 14px 22px -10px rgba(150, 70, 20, 0.45); }
-.wk-pn-face { padding: 4px; background: linear-gradient(160deg, #fff 0%, var(--wk-wh) 60%, var(--wk-wh-2) 100%); box-shadow: inset 0 0 0 1px rgba(160, 120, 80, 0.16), inset 0 1px 0 #fff; }
+/* 筐体の側面: 板を重ねた縁が一色だと平板になるので、光の来る左を明るく右を落とし、奥の板ほど暗くする */
+.wk-pn-body { background: linear-gradient(90deg, #ff6a26, var(--wk-or-2) 45%, #c43a00); }
+.wk-pn-body:nth-child(2) { background: linear-gradient(90deg, #f4601c, #d63f00 45%, #b83600); }
+.wk-pn-body:first-child { background: linear-gradient(90deg, var(--wk-or-2), var(--wk-or-3)); box-shadow: 0 3px 4px -2px rgba(var(--wk-sh), 0.3), 0 16px 24px -12px rgba(var(--wk-sh), 0.36); }
+.wk-pn-face {
+  padding: 4px; background: linear-gradient(155deg, #fff 0%, var(--wk-wh) 55%, #efece4 100%);
+  box-shadow: inset 0 0 0 1px rgba(var(--wk-sh), 0.1), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(var(--wk-sh), 0.1);
+}
+/* 画面はベゼルから一段沈める（内側の影） */
 .wk-pn-screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 10px; background: var(--paper-2); }
+/* 画面のガラスだけは細い映り込みを残す（紙の面より少し艶がある、の差で素材を分ける） */
+.wk-pn-screen .wk-gloss {
+  z-index: 1;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.16) 31%, rgba(255, 255, 255, 0.04) 46%, rgba(255, 255, 255, 0) 47%), linear-gradient(0deg, rgba(var(--wk-sh), 0.1), rgba(var(--wk-sh), 0) 40%);
+  box-shadow: inset 0 1px 2px rgba(var(--wk-sh), 0.2);
+}
 .wk-pn-screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
 .wk-pn-screen.is-empty img { display: none; }
 .wk-pn-notch { position: absolute; z-index: 1; left: 50%; top: 4px; width: 18px; height: 5px; margin-left: -9px; border-radius: 3px; background: var(--wk-side-2); }
@@ -677,19 +761,25 @@ html.is-loading .loader { display: block; }
 .wk-fd-back, .wk-fd-front { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .wk-fd-shape { position: absolute; inset: 0; border-radius: 9px; }
 .wk-fd-shape.is-tab::before { content: ''; position: absolute; left: 0; top: -14px; width: 72px; height: 22px; border-radius: 7px 9px 0 0; background: inherit; }
-.wk-fd-back .wk-fd-shape { background: var(--wk-side); }
-.wk-fd-back .wk-fd-shape.is-face { background: linear-gradient(170deg, #fbfaf6, #efede6); }
+/* 厚みの縁（重ねた板）は左＝光側を明るく右を落とす。一色だと縁がベタ塗りに見える */
+.wk-fd-back .wk-fd-shape { background: linear-gradient(90deg, #ece8df, var(--wk-side) 50%, #d3cdc0); }
+.wk-fd-back .wk-fd-shape.is-face { background: linear-gradient(170deg, #fbfaf6, #efede6 70%, #e6e2d9); box-shadow: inset 0 1px 0 #fff; }
 .wk-tab-tag { position: absolute; left: 10px; top: -10px; z-index: 1; font-family: var(--f-mono); font-style: normal; font-size: 5.5px; line-height: 1; letter-spacing: 0.16em; color: #b8b1a5; }
 .wk-fd-paper {
   position: absolute; left: 12px; right: 12px; top: -6px; height: 118px; border-radius: 4px;
-  background: linear-gradient(180deg, #fff, #f7f5f0); box-shadow: 0 1px 2px rgba(110, 90, 60, 0.15);
+  /* 下側はファイルの中へ差し込まれて暗くなる（前の表紙が落とす影） */
+  background: linear-gradient(180deg, #fff, #f7f5f0 45%, #e9e5dc 100%); box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(var(--wk-sh), 0.16);
   transform: translateZ(5px); transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .wk-pl { position: absolute; left: 12px; height: 5px; border-radius: 3px; background: #ece8e0; }
 .wk-pl.is-o { background: var(--wk-or); opacity: 0.9; }
 .wk-fd-front { transform-origin: 50% 100%; transform: translateZ(10px) rotateX(-8deg); transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.wk-fd-front .wk-fd-shape { top: 18px; background: var(--wk-side-2); }
-.wk-fd-front .wk-fd-shape.is-face { background: linear-gradient(165deg, #fff 0%, #fbfaf7 65%, #f1eee8 100%); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 rgba(0, 0, 0, 0.04); transform-style: preserve-3d; }
+.wk-fd-front .wk-fd-shape { top: 18px; background: linear-gradient(90deg, #e2ddd2, var(--wk-side-2) 50%, #c8c1b3); }
+.wk-fd-front .wk-fd-shape.is-face {
+  background: linear-gradient(150deg, rgba(255, 251, 243, 0.5), rgba(255, 251, 243, 0) 40%), linear-gradient(165deg, #fff 0%, #fbfaf7 60%, #ece8e0 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 1px 0 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(var(--wk-sh), 0.12), inset -1px 0 0 rgba(var(--wk-sh), 0.08);
+  transform-style: preserve-3d;
+}
 .wk-well { position: absolute; left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 77, 0, 0.1), rgba(255, 77, 0, 0)); }
 .wk-slot.is-opening .wk-fd-front { transform: translateZ(10px) rotateX(-62deg); }
 .wk-slot.is-opening .wk-fd-paper { transform: translateZ(5px) translateY(-34px); }
@@ -702,10 +792,11 @@ html.is-loading .loader { display: block; }
 }
 .wk-shackle.is-back { border-color: var(--wk-or-3); transform: translateZ(2px); box-shadow: none; }
 .wk-lock-body {
-  position: absolute; left: 0; bottom: 0; width: 64px; height: 46px; border-radius: 11px; background: var(--wk-or);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3), inset 0 -4px 0 rgba(120, 30, 0, 0.25), 0 8px 14px rgba(170, 60, 0, 0.28);
+  position: absolute; left: 0; bottom: 0; width: 64px; height: 46px; border-radius: 11px;
+  background: linear-gradient(150deg, #ff7234 0%, var(--wk-or) 40%, var(--wk-or-2) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 228, 205, 0.45), inset 0 -3px 0 rgba(120, 30, 0, 0.22), 0 2px 3px -1px rgba(var(--wk-sh), 0.3), 0 10px 16px -6px rgba(var(--wk-sh), 0.3);
 }
-.wk-lock-body.is-slice { background: var(--wk-or-3); box-shadow: none; }
+.wk-lock-body.is-slice { background: linear-gradient(90deg, var(--wk-or-2), var(--wk-or-3)); box-shadow: none; }
 .wk-key { position: absolute; left: 26px; top: 11px; width: 12px; height: 12px; border-radius: 50%; background: #fff3ea; opacity: 0.95; }
 .wk-key::after { content: ''; position: absolute; left: 3.5px; top: 8px; width: 5px; height: 12px; border-radius: 0 0 2.5px 2.5px; background: inherit; }
 .wk-slot.is-unlocked .wk-shackle { transform: translateZ(5px) translateY(-12px) rotateY(-30deg); }
@@ -770,18 +861,17 @@ html.is-loading .loader { display: block; }
 .wk-dossier .work-rich { color: var(--wk-ink); }
 
 @media (max-width: 1080px) {
-  .wk-scene { --wk-cw: clamp(300px, 44vw, 440px); }
+  .wk-scene { --wk-cw: clamp(320px, 46vw, 460px); }
 }
 @media (max-width: 760px) {
   /* 1枚がほぼ画面幅。次の作品が端から覗いて、横に続くことが分かる */
-  .wk-scene { --wk-cw: min(78vw, 400px); }
-  .wk-wrap { perspective: 1100px; }
+  .wk-scene { --wk-cw: min(80vw, 420px); }
   .wk-foot { justify-content: space-between; }
   .wk-hint { text-align: left; }
   .wk-d-tab { padding: 12px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wk-float, .wk-sway, .wk-ground { animation: none !important; }
+  .wk-float, .wk-sway, .wk-ground::before, .wk-ground::after, .wk-g-pn { animation: none !important; }
   .wk-stage { scroll-behavior: auto; }
 }
 
