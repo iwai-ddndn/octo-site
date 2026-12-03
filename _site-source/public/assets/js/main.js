@@ -329,17 +329,62 @@ if (shared) {
   $$('.ht').forEach((f) => f.classList.add('is-fallback', 'is-rest'));
 }
 
-/* ------------------------------------------------------------------ works: 浮かぶ3Dオブジェクト */
+/* ------------------------------------------------------------------ works: 浮かぶ3Dオブジェクト（横スクロール） */
 const wk = $('.wk');
 const wkScene = wk && $('.wk-scene', wk);
 if (wkScene) {
-  // 列幅に合わせてオブジェクトを縮める（最も幅のあるもの ≒ 260px が1列に収まる）
+  const stage = $('.wk-stage', wk);
+  const slots = $$('.wk-slot', wkScene);
+  const nav = $('.wk-nav', wk);
+  const [prevBtn, nextBtn] = nav ? $$('.wk-nav-btn', nav) : [];
+  const maxX = () => stage.scrollWidth - stage.clientWidth;
+  const syncNav = () => {
+    if (!nav) return;
+    const max = maxX();
+    nav.hidden = max <= 2; // 全部が収まる幅ならボタンは出さない
+    prevBtn.disabled = stage.scrollLeft <= 2;
+    nextBtn.disabled = stage.scrollLeft >= max - 2;
+  };
+  // カード幅に合わせてオブジェクトを拡大する（スマホ・背面レイヤー込みの最大幅 ≒ 300px が1枚に収まる）
   const fit = () => {
-    const cols = getComputedStyle(wkScene).gridTemplateColumns.split(' ').length || 4;
-    wkScene.style.setProperty('--wk-s', clamp((wkScene.clientWidth / cols - 8) / 260, 0.5, 1).toFixed(3));
+    const cw = slots[0]?.clientWidth || 300;
+    wkScene.style.setProperty('--wk-s', clamp((cw - 20) / 300, 0.85, 1.6).toFixed(3));
+    syncNav();
   };
   fit();
   addEventListener('resize', fit);
+  stage.addEventListener('scroll', syncNav, { passive: true });
+
+  // 1枚ぶん（カード幅＋間隔）送る。スナップはブラウザに任せる
+  const step = () => (slots.length > 1 ? slots[1].offsetLeft - slots[0].offsetLeft : stage.clientWidth * 0.8);
+  [prevBtn, nextBtn].forEach((b) => b?.addEventListener('click', () => {
+    stage.scrollBy({ left: Number(b.dataset.dir) * step(), behavior: reduced ? 'auto' : 'smooth' });
+  }));
+
+  // マウスホイールの縦回転を横送りに読み替える。横方向の入力（トラックパッド・Shift+ホイール・タッチ）はネイティブのまま。
+  // 端まで行ったら、またはセクションが画面に収まっていない間は、ページの縦スクロールを邪魔しない
+  let wheelIdle = 0, unsnap = 0;
+  const settle = () => {
+    const x = stage.scrollLeft, max = maxX();
+    const padL = parseFloat(getComputedStyle(stage).scrollPaddingLeft) || 0;
+    const stops = slots.map((s) => clamp(s.offsetLeft - padL, 0, max));
+    const to = stops.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a), stops[0] ?? x);
+    if (Math.abs(to - x) > 1) stage.scrollTo({ left: to, behavior: reduced ? 'auto' : 'smooth' });
+    unsnap = setTimeout(() => stage.classList.remove('is-wheeling'), reduced ? 0 : 450);
+  };
+  stage.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientWidth : 1);
+    const x = stage.scrollLeft, max = maxX();
+    if (max <= 2 || (dy < 0 && x <= 1) || (dy > 0 && x >= max - 1)) return;
+    const r = stage.getBoundingClientRect(), slack = r.height * 0.15;
+    if (r.top < -slack || r.bottom > innerHeight + slack) return;
+    e.preventDefault();
+    clearTimeout(wheelIdle); clearTimeout(unsnap);
+    stage.classList.add('is-wheeling'); // 読み替え中はスナップを外し、止まったら最寄りのカードに寄せる
+    stage.scrollLeft = clamp(x + dy, 0, max);
+    wheelIdle = setTimeout(settle, 140);
+  }, { passive: false });
 
   // 画像が無い・読めない cover は題名の面、ページのレイヤーは非表示、スマホは空の画面にする
   $$('.wk-obj img, .wk-pn img', wk).forEach((img) => {
@@ -348,24 +393,8 @@ if (wkScene) {
     else img.addEventListener('error', fail, { once: true });
   });
 
-  // ポインターで空間ごと傾ける。止まっている間（タッチ端末）はゆっくり揺らす
-  const BASE_X = -7, BASE_Y = -4;
-  let tx = 0, ty = 0, cx = 0, cy = 0, moved = -1e9, visible = false;
-  new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(wk);
-  addEventListener('pointermove', (e) => {
-    tx = (e.clientX / innerWidth - 0.5) * 2;
-    ty = (e.clientY / innerHeight - 0.5) * 2;
-    moved = performance.now();
-  }, { passive: true });
-  document.addEventListener('pointerleave', () => { tx = 0; ty = 0; });
-  if (reduced) wkScene.style.transform = `rotateX(${BASE_X}deg) rotateY(${BASE_Y}deg)`;
-  else subs.add((now) => {
-    if (!visible) return;
-    let gx = tx, gy = ty;
-    if (now - moved > 2500) { gx = Math.sin(now / 4200) * 0.35; gy = Math.cos(now / 5300) * 0.2; }
-    cx += (gx - cx) * 0.05; cy += (gy - cy) * 0.05;
-    wkScene.style.transform = `rotateX(${(BASE_X - cy * 5).toFixed(3)}deg) rotateY(${(BASE_Y + cx * 7).toFixed(3)}deg)`;
-  });
+  // 揺れは CSS（.wk-float / .wk-sway）で作品ごとに。画面外では止めて負荷を下げる（reduced-motion は CSS で停止）
+  new IntersectionObserver(([e]) => wk.classList.toggle('is-off', !e.isIntersecting)).observe(wk);
 
   // 鍵付き作品: パスワードで本文を復元し、その場でファイルを開く（DOMには開いている間だけ置く）
   const lockBtns = $$('.wk-slot.is-locked .wk-hit', wk);

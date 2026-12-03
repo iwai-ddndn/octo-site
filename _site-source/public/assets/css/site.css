@@ -523,7 +523,7 @@ html.is-loading .loader { display: block; }
 .hd[data-theme='blue'],.hd[data-theme='blue'] * { color: #211c18; }
 .contact,.menu { color:#211c18; }
 
-/* ---------- works (home): 浮かぶ3Dオブジェクトのグリッド ----------
+/* ---------- works (home): 浮かぶ3Dオブジェクトの横スクロール ----------
    前面＝作品の象徴画像（cover）。背表紙・小口・天地の厚み、gallery 2〜3枚目の「重なるページ」は後ろで支える。
    gallery 1枚目は隣に立つスマートフォンの画面。
    鍵付き作品は白いファイル＋オレンジの南京錠。色は紙（クリーム）×白×オレンジだけで組む。 */
@@ -533,50 +533,85 @@ html.is-loading .loader { display: block; }
   overflow-x: clip;
 }
 .wk .sec-head { margin-bottom: clamp(8px, 2vw, 32px); }
-.wk-stage { position: relative; perspective: 1700px; perspective-origin: 50% 35%; padding: 24px 0 8px; touch-action: pan-y; }
+/* 横スクロールのレール。ネイティブの overflow-x＋スナップ（ホイールの縦回転は main.js で横に読み替える）。
+   セクションの左右余白（--g）を打ち消して画面端まで流し、スナップ位置は余白の内側に揃える */
+.wk-stage {
+  position: relative; margin-inline: calc(var(--g) * -1);
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: var(--g);
+  scrollbar-width: thin; scrollbar-color: rgba(255, 77, 0, 0.45) transparent;
+}
+.wk-stage.is-wheeling { scroll-snap-type: none; }
+.wk-stage:focus-visible { outline: 2px solid var(--wk-or); outline-offset: -2px; }
+.wk-stage::-webkit-scrollbar { height: 6px; }
+.wk-stage::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(255, 77, 0, 0.45); }
+.wk-stage::-webkit-scrollbar-track { background: transparent; }
 .wk-scene {
-  --wk-s: 1;
-  position: relative; transform-style: preserve-3d; will-change: transform; transform: rotateX(-7deg) rotateY(-4deg);
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: calc(250px * var(--wk-s) + 76px); row-gap: clamp(8px, 2vw, 28px);
+  /* --wk-cw: カード幅（＝クリック領域）。--wk-s: オブジェクトの拡大率（main.js がカード幅から算出。下は初期値） */
+  --wk-cw: clamp(300px, 31vw, 480px); --wk-s: 1.4;
+  display: flex; gap: clamp(12px, 2vw, 32px); width: max-content;
+  /* 上下の余白は浮遊・ホバーで持ち上がる分。overflow で切れないように確保する */
+  padding: clamp(20px, 3vw, 40px) var(--g) 18px;
 }
-.wk-slot { position: relative; transform-style: preserve-3d; transform: translate3d(var(--ox, 0px), var(--oy, 0px), var(--oz, 0px)); }
+.wk-slot { position: relative; flex: 0 0 var(--wk-cw); scroll-snap-align: start; }
+/* カード全体がクリック領域（平面）。3D 表現はこの中の .wk-wrap から始まり、ポインターを受けない */
 .wk-hit {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-  width: 100%; height: 100%; padding: 0 0 8px; transform-style: preserve-3d; text-align: center;
-  color: var(--blue-ink); border-radius: 20px; -webkit-tap-highlight-color: transparent;
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  width: 100%; height: 100%; padding: 12px 10px 18px; text-align: center;
+  color: var(--blue-ink); border-radius: 24px; -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.4s var(--ease);
 }
-.wk-hit:focus-visible { outline: 2px solid var(--wk-or); outline-offset: -6px; }
+.wk-hit:hover, .wk-hit:focus-visible { background-color: rgba(255, 77, 0, 0.045); }
+.wk-hit:focus-visible { outline: 2px solid var(--wk-or); outline-offset: -2px; }
 .wk-hit span, .wk-hit i { display: block; }
+.wk-ground, .wk-wrap, .wk-label { pointer-events: none; }
 .wk-wrap {
   position: relative; display: flex !important; align-items: center; justify-content: center;
-  width: 100%; height: calc(210px * var(--wk-s)); transform-style: preserve-3d; pointer-events: none;
+  width: 100%; height: calc(210px * var(--wk-s)); perspective: 1400px; perspective-origin: 50% 30%;
+  translate: 0 var(--oy, 0px);
 }
-.wk-float, .wk-lift, .wk-scale, .wk-obj, .wk-box, .wk-file, .wk-fd-back, .wk-fd-front, .wk-lock { transform-style: preserve-3d; }
+.wk-float, .wk-sway, .wk-lift, .wk-scale, .wk-obj, .wk-box, .wk-file, .wk-fd-back, .wk-fd-front, .wk-lock { transform-style: preserve-3d; }
+/* 個別の揺れ: 浮遊（上下＋Z回転）と首振り（X/Y回転）を別周期で重ねる。周期・位相・振れ幅はビルド時に作品ごとに指定 */
 .wk-float { animation: wk-float var(--dur, 7s) ease-in-out var(--delay, 0s) infinite; }
+.wk-sway { transform: rotateX(-7deg); animation: wk-sway var(--dur2, 9s) ease-in-out var(--delay2, 0s) infinite; }
 .wk-lift { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .wk-hit:hover .wk-lift, .wk-hit:focus-visible .wk-lift { transform: translateZ(26px) translateY(-6px); }
 .wk-slot.is-opening .wk-lift { transform: translateZ(48px) translateY(-12px); }
 .wk-scale { transform: scale(var(--wk-s)); }
 @keyframes wk-float {
   0%, 100% { transform: translate3d(0, 0, 0) rotateZ(calc(var(--rz, 0deg) * -1)); }
-  50% { transform: translate3d(0, -12px, 6px) rotateZ(var(--rz, 0deg)); }
+  50% { transform: translate3d(0, -10px, 4px) rotateZ(var(--rz, 0deg)); }
+}
+@keyframes wk-sway {
+  0%, 100% { transform: rotateX(calc(-7deg + var(--sx, 1.5deg))) rotateY(calc(var(--sy, 3deg) * -1)); }
+  50% { transform: rotateX(calc(-7deg - var(--sx, 1.5deg))) rotateY(var(--sy, 3deg)); }
 }
 .wk-ground {
-  position: absolute; left: 50%; bottom: 52px; width: calc(150px * var(--wk-s)); height: calc(22px * var(--wk-s)); margin-left: calc(-75px * var(--wk-s));
+  position: absolute; left: 50%; top: calc(12px + 190px * var(--wk-s)); width: calc(150px * var(--wk-s)); height: calc(22px * var(--wk-s)); margin-left: calc(-75px * var(--wk-s));
   border-radius: 50%; background: radial-gradient(closest-side, rgba(150, 70, 20, 0.22), rgba(150, 70, 20, 0)); filter: blur(3px);
-  transform: translateZ(-40px); animation: wk-shadow var(--dur, 7s) ease-in-out var(--delay, 0s) infinite; pointer-events: none;
+  translate: 0 var(--oy, 0px); animation: wk-shadow var(--dur, 7s) ease-in-out var(--delay, 0s) infinite;
 }
-@keyframes wk-shadow { 0%, 100% { opacity: 1; transform: translateZ(-40px) scale(1); } 50% { opacity: 0.6; transform: translateZ(-40px) scale(0.84); } }
-.wk-label { position: relative; z-index: 2; margin-top: 14px; padding: 0 6px; pointer-events: none; }
+.wk.is-off .wk-float, .wk.is-off .wk-sway, .wk.is-off .wk-ground { animation-play-state: paused; }
+@keyframes wk-shadow { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.86); } }
+.wk-label { position: relative; z-index: 2; margin-top: 18px; padding: 0 6px; }
 .wk-no { font-size: 10px; letter-spacing: 0.06em; opacity: 0.6; }
 .wk-ttl {
-  margin-top: 3px; font-family: var(--f-disp); font-stretch: 108%; font-weight: 600; font-size: 14px; line-height: 1.3; letter-spacing: -0.005em; color: var(--blue);
+  margin-top: 4px; font-family: var(--f-disp); font-stretch: 108%; font-weight: 600; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.3; letter-spacing: -0.005em; color: var(--blue);
   background: linear-gradient(currentColor, currentColor) 50% 100% / 0 1px no-repeat; transition: background-size 0.45s var(--ease);
 }
 .wk-hit:hover .wk-ttl, .wk-hit:focus-visible .wk-ttl { background-size: 100% 1px; }
-.wk-hit .wk-kind { margin-top: 2px; font-size: 10px; text-transform: uppercase; opacity: 0.8; display: inline-flex; align-items: center; gap: 5px; }
+.wk-hit .wk-kind { margin-top: 3px; font-size: 10px; text-transform: uppercase; opacity: 0.8; display: inline-flex; align-items: center; gap: 5px; }
 .wk-lock-ico { width: 9px; height: 10px; color: var(--wk-or); }
-.wk-hint { margin-top: clamp(16px, 2vw, 28px); text-align: right; text-transform: uppercase; color: var(--blue-ink); }
+.wk-foot { display: flex; align-items: center; justify-content: flex-end; gap: 20px; margin-top: clamp(12px, 1.6vw, 22px); }
+.wk-hint { text-align: right; text-transform: uppercase; color: var(--blue-ink); }
+.wk-nav { display: flex; gap: 8px; }
+.wk-nav[hidden] { display: none; }
+.wk-nav-btn {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  color: var(--blue); box-shadow: inset 0 0 0 1px currentColor; transition: background-color 0.3s, color 0.3s, opacity 0.3s;
+}
+.wk-nav-btn:hover:not(:disabled) { background: var(--blue); color: var(--paper); }
+.wk-nav-btn:disabled { opacity: 0.25; cursor: default; }
 
 /* 作品のオブジェクト: 寸法は cover の縦横比から（--w / --h / --d はビルド時に指定） */
 .wk-obj { position: relative; width: var(--w); height: var(--h); transform: rotateY(var(--ry, -14deg)) rotateX(-6deg); }
@@ -620,7 +655,7 @@ html.is-loading .loader { display: block; }
 .wk-l1 { transform: translate3d(calc(var(--dir) * 22px), -16px, calc(var(--d) * -0.5 - 26px)) rotateZ(calc(var(--dir) * 3deg)) scale(0.94); }
 .wk-l2 { transform: translate3d(calc(var(--dir) * 40px), -30px, calc(var(--d) * -0.5 - 54px)) rotateZ(calc(var(--dir) * 6deg)) scale(0.88); }
 /* gallery 1枚目: メインの隣に立つスマートフォン。角丸の板を重ねた筐体（側面オレンジ）＋白いベゼルの画面。
-   .wk-scale の中にあるので、浮遊・ホバー・空間の傾き・リンクはメインと共通 */
+   .wk-scale の中にあるので、浮遊・揺れ・ホバー・リンク（カード全体）はメインと共通 */
 .wk-scale { position: relative; }
 .wk-pn {
   position: absolute; bottom: -18px; width: 64px; height: 132px; transform-style: preserve-3d;
@@ -735,18 +770,19 @@ html.is-loading .loader { display: block; }
 .wk-dossier .work-rich { color: var(--wk-ink); }
 
 @media (max-width: 1080px) {
-  .wk-scene { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wk-scene { --wk-cw: clamp(300px, 44vw, 440px); }
 }
 @media (max-width: 760px) {
-  .wk-stage { perspective: 1100px; }
-  .wk-scene { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wk-slot { --ox: 0px !important; --oy: 0px !important; }
-  .wk-ttl { font-size: 12.5px; }
+  /* 1枚がほぼ画面幅。次の作品が端から覗いて、横に続くことが分かる */
+  .wk-scene { --wk-cw: min(78vw, 400px); }
+  .wk-wrap { perspective: 1100px; }
+  .wk-foot { justify-content: space-between; }
   .wk-hint { text-align: left; }
   .wk-d-tab { padding: 12px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wk-float, .wk-ground { animation: none !important; }
+  .wk-float, .wk-sway, .wk-ground { animation: none !important; }
+  .wk-stage { scroll-behavior: auto; }
 }
 
 /* ---------- work detail: リッチテキスト本文（CMS body） ---------- */

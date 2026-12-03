@@ -12,7 +12,7 @@ const { site, services, profile, works: allWorks, categories, copy, source, WORK
 // 鍵付き作品はTOPのグリッドにだけ並ぶ（本文はエンコードして埋め込む）。一覧・詳細ページ・件数には含めない
 const works = allWorks.filter((w) => !w.locked);
 const featured = allWorks.filter((w) => w.featured);
-const V = 'works3d-phone-20261203'; // CSS/JSのキャッシュ更新用
+const V = 'works3d-rail-20261203'; // CSS/JSのキャッシュ更新用
 const DIMS = JSON.parse(readFileSync(new URL('./src/dims.json', import.meta.url)));
 
 const OUT = new URL('./public/', import.meta.url).pathname;
@@ -214,11 +214,13 @@ const workCard = (w, i, base, variant = '', style = '') => `<article class="card
   </a>
 </article>`;
 
-// ---------- Home: Selected Works（浮かぶ3Dオブジェクトのグリッド） ----------
+// ---------- Home: Selected Works（浮かぶ3Dオブジェクトの横スクロール） ----------
+// カード（li > a/button）全体が平面のクリック領域。3D はカード内の .wk-wrap から始まり、中身は pointer-events:none。
 // 前面＝cover（象徴画像）。背表紙・小口・天地の厚みと、gallery 2〜3枚目の「重なるページ」は後ろで支える構造。
-// gallery 1枚目はメインの隣に立つスマートフォンの画面になる（同じ浮遊・傾き・リンクに乗る）。
+// gallery 1枚目はメインの隣に立つスマートフォンの画面になる（同じ浮遊・揺れ・リンクに乗る）。
 // 鍵付き作品は白いファイル＋オレンジの南京錠。本文はパスワードでしか復元できない形で埋め込む。
-const WK_POS = [[-6, -14, 20], [0, 18, -30], [10, -6, 0], [0, -24, 10], [-8, 10, -10], [6, 20, 30], [4, -10, -20], [-4, 8, 0]];
+// 横並びの各オブジェクトを少しだけ上下にずらす（カード＝クリック領域は動かさず、見た目だけ）
+const WK_OY = [-8, 10, -2, 14, -12, 6];
 const WK_RY = [-16, 20, -12, 18, -20, 14];
 const LOCK_ICON = `<svg class="wk-lock-ico" viewBox="0 0 12 14" aria-hidden="true"><path d="M3 6V4a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1" y="6" width="10" height="8" rx="2" fill="currentColor"/></svg>`;
 const imgSrc = (img, base) => (img.remote ? img.src : `${base}assets/${img.src}`);
@@ -262,14 +264,27 @@ function lockedDetail(w, base) {
     : '';
   return `${meta ? `<p class="wk-d-meta mono">${meta}</p>` : ''}${w.lead ? `<p class="wk-d-lead">${plainText(w.lead)}</p>` : ''}${text}${gallery}`;
 }
+// 個別の揺れ: 浮遊（上下＋Z回転）と首振り（X/Y回転）を別周期で重ね、作品ごとに周期・位相・向きをずらす。
+// 黄金比の小数部で散らすので、件数が増えても隣同士が同じ動きにならない（ビルドごとに変わらない）
+const frac = (x) => x - Math.floor(x);
+function swayVars(i) {
+  const a = frac(i * 0.618 + 0.13), b = frac(i * 0.414 + 0.57), c = frac(i * 0.732 + 0.31);
+  const sgn = (v) => (v < 0.5 ? -1 : 1);
+  return [
+    `--dur:${(5.6 + a * 2.6).toFixed(2)}s`, `--delay:${(-a * 9).toFixed(2)}s`, // 浮遊
+    `--dur2:${(8.2 + b * 3.4).toFixed(2)}s`, `--delay2:${(-b * 11).toFixed(2)}s`, // 首振り
+    `--rz:${(sgn(c) * (0.5 + b * 0.5)).toFixed(2)}deg`,
+    `--sx:${(sgn(b) * (1.4 + c * 1)).toFixed(2)}deg`,
+    `--sy:${(sgn(a) * (2.2 + c * 1.6)).toFixed(2)}deg`,
+  ].join(';');
+}
 function workSlot(w, i, base) {
-  const [ox, oy, oz] = WK_POS[i % WK_POS.length];
-  const anim = `--dur:${(6 + ((i * 1.37) % 3)).toFixed(2)}s;--delay:${(-i * 0.9).toFixed(2)}s`;
-  const rz = ((i % 2 ? 1 : -1) * (0.6 + (i % 3) * 0.3)).toFixed(2);
+  const oy = WK_OY[i % WK_OY.length];
+  const anim = swayVars(i);
   const inner = (obj, kind) => `<span class="wk-ground" style="${anim}"></span>
-        <span class="wk-wrap"><span class="wk-float" style="${anim};--rz:${rz}deg"><span class="wk-lift"><span class="wk-scale">${obj}</span></span></span></span>
+        <span class="wk-wrap"><span class="wk-float" style="${anim}"><span class="wk-sway"><span class="wk-lift"><span class="wk-scale">${obj}</span></span></span></span></span>
         <span class="wk-label"><span class="wk-no mono">${pad(i + 1)}</span><span class="wk-ttl">${esc(w.title)}</span><span class="wk-kind mono">${kind}</span></span>`;
-  const pos = `--ox:${ox}px;--oy:${oy}px;--oz:${oz}px`;
+  const pos = `--oy:${oy}px`;
   if (w.locked) {
     return `<li class="wk-slot is-locked" style="${pos}">
       <button class="wk-hit" type="button" data-cursor="Open" aria-haspopup="dialog" aria-label="${esc(w.title)}（非公開・パスワードが必要）" data-title="${esc(w.title)}" data-salt="${esc(w.slug)}" data-lock="${encodeLocked(lockedDetail(w, ''), WORKS_PASSWORD, w.slug)}">
@@ -348,12 +363,18 @@ function home() {
     <h2 class="sec-title">${split('Works')}<sup class="mono">${pad(featured.length)}</sup></h2>
     <a class="link-more mono" href="works/" data-cursor="Index"><span>All works / ${pad(works.length)}</span>${ARROW}</a>
   </div>
-  ${featured.length ? `<div class="wk-stage">
+  ${featured.length ? `<div class="wk-stage" role="region" aria-label="Selected Works" tabindex="0">
     <ol class="wk-scene">
     ${featured.map((w, i) => workSlot(w, i, base)).join('\n    ')}
     </ol>
   </div>
-  <p class="wk-hint mono" aria-hidden="true">${esc(copy.worksLead)}</p>` : ''}
+  <div class="wk-foot">
+    <p class="wk-hint mono" aria-hidden="true">${esc(copy.worksLead)}</p>
+    <p class="wk-nav" hidden>
+      <button class="wk-nav-btn" type="button" data-dir="-1" aria-label="前の作品へ" data-cursor="Prev"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button class="wk-nav-btn" type="button" data-dir="1" aria-label="次の作品へ" data-cursor="Next"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    </p>
+  </div>` : ''}
 </section>
 ${featured.some((w) => w.locked) ? lockDialogs() : ''}
 
