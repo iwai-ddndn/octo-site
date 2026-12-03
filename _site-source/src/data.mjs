@@ -18,7 +18,7 @@ export const copy = {
   heroLead: 'デザインも、AIも、最後まで。\nマルチな領域を横断するデザインスタジオ、octoです。',
   statement: 'Web、UI/UX、グラフィック、AI。\nどの領域も、[[最初の相談]]から\n[[最後の仕上げ]]まで、ひとつの窓口で。',
   statementEn: 'octo is a multi-disciplinary design studio by Soichiro Iwai. Web, UI/UX, graphic and AI — from the first rough idea to the final file, all the way through.',
-  worksLead: 'Move to tilt — select to open',
+  worksLead: 'Scroll sideways — select to open',
   ctaLine1: 'Start rough,',
   ctaLine2: 'finish strong.',
   ctaLead: 'まだ形になっていない相談からで大丈夫です。\nデザインも、AIも、最後までご一緒します。',

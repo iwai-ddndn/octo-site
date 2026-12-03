@@ -210,3 +210,13 @@ test('gallery[0] becomes the phone screen next to the main object; later images 
   // gallery の無い作品にはスマホを出さない
   assert.equal((r.home.match(/class="wk-pn /g)||[]).length,1);
 });
+
+test('home works rail scrolls horizontally and each object sways on its own timing',()=>{
+  const r=build(works);
+  assert.equal(r.status,0,r.stderr);
+  assert.match(r.home,/<div class="wk-stage" role="region"[^>]*>\s*<ol class="wk-scene">/);
+  const durs=[...r.home.matchAll(/class="wk-float" style="--dur:([\d.]+)s/g)].map(m=>m[1]);
+  assert.equal(durs.length,works.length);
+  assert.equal(new Set(durs).size,works.length);
+  assert.equal((r.home.match(/class="wk-sway"/g)||[]).length,works.length);
+});
