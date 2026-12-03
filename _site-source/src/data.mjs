@@ -18,7 +18,7 @@ export const copy = {
   heroLead: 'デザインも、AIも、最後まで。\nマルチな領域を横断するデザインスタジオ、octoです。',
   statement: 'Web、UI/UX、グラフィック、AI。\nどの領域も、[[最初の相談]]から\n[[最後の仕上げ]]まで、ひとつの窓口で。',
   statementEn: 'octo is a multi-disciplinary design studio by Soichiro Iwai. Web, UI/UX, graphic and AI — from the first rough idea to the final file, all the way through.',
-  worksLead: 'Scroll to browse',
+  worksLead: 'Move to tilt — select to open',
   ctaLine1: 'Start rough,',
   ctaLine2: 'finish strong.',
   ctaLead: 'まだ形になっていない相談からで大丈夫です。\nデザインも、AIも、最後までご一緒します。',
@@ -65,9 +65,7 @@ export const profile = {
 export const works = [
   {
     slug: 'tidewell', sample: true,
-    title: 'Tidewell', subtitle: 'Corporate Website Renewal',
-    client: 'Tidewell Logistics', year: '2026', category: 'web',
-    role: ['Art Direction', 'Web Design', 'STUDIO Development'],
+    title: 'Tidewell', category: 'web',
     cover: 'tidewell-cover.webp', gallery: ['tidewell-1.webp', 'tidewell-2.webp'],
     lead: '海運物流企業のコーポレートサイトを全面リニューアル。採用と取引先の二つの入口を、ひとつの情報設計にまとめました。',
     sections: [
@@ -78,9 +76,7 @@ export const works = [
   },
   {
     slug: 'kumo-analytics', sample: true,
-    title: 'Kumo Analytics', subtitle: 'B2B SaaS Dashboard',
-    client: 'Kumo Inc.', year: '2025', category: 'uiux',
-    role: ['UX Research', 'UI Design', 'Design System'],
+    title: 'Kumo Analytics', category: 'uiux',
     cover: 'kumo-cover.webp', gallery: ['kumo-1.webp', 'kumo-2.webp'],
     lead: '分析SaaSのダッシュボードを再設計。数字を「見る」画面から、次の打ち手を「決める」画面へ。',
     sections: [
@@ -91,9 +87,7 @@ export const works = [
   },
   {
     slug: 'shiori-coffee', sample: true,
-    title: 'Shiori Coffee', subtitle: 'Brand Identity & Packaging',
-    client: 'Shiori Coffee Stand', year: '2025', category: 'graphic',
-    role: ['Logo', 'Packaging', 'Stationery'],
+    title: 'Shiori Coffee', category: 'graphic',
     cover: 'shiori-cover.webp', gallery: ['shiori-1.webp', 'shiori-2.webp'],
     lead: '「本にはさむ栞のように、一日に一杯の区切りを」。小さなコーヒースタンドのブランドを、ロゴから入稿まで一括で。',
     sections: [
@@ -103,9 +97,7 @@ export const works = [
   },
   {
     slug: 'noise-atlas', sample: true,
-    title: 'Noise Atlas', subtitle: 'AI Generated Visual Series',
-    client: 'Self-initiated', year: '2026', category: 'ai',
-    role: ['Concept', 'AI Direction', 'Print'],
+    title: 'Noise Atlas', category: 'ai',
     cover: 'noise-cover.webp', gallery: ['noise-1.webp', 'noise-2.webp'],
     lead: '画像生成AIを「筆」として扱う実験シリーズ。プロンプトと手作業のレタッチを往復させ、ノイズから形を彫り出しました。',
     sections: [
@@ -115,9 +107,7 @@ export const works = [
   },
   {
     slug: 'genba', sample: true,
-    title: 'Genba', subtitle: 'Factory Operations App',
-    client: 'Manufacturing Co.', year: '2024', category: 'uiux',
-    role: ['Field Research', 'UX Design', 'UI Design'],
+    title: 'Genba', category: 'uiux',
     cover: 'genba-cover.webp', gallery: ['genba-1.webp', 'genba-2.webp'],
     lead: '工場の現場で使うタブレットアプリの0→1開発。手袋をしたままでも、騒音の中でも迷わないUIを目指しました。',
     sections: [
@@ -127,9 +117,7 @@ export const works = [
   },
   {
     slug: 'kasane-festival', sample: true,
-    title: 'Kasane Festival', subtitle: 'Poster & Landing Page',
-    client: 'Kasane Art Festival', year: '2025', category: 'graphic',
-    role: ['Key Visual', 'Poster', 'Landing Page'],
+    title: 'Kasane Festival', category: 'graphic',
     cover: 'kasane-cover.webp', gallery: ['kasane-1.webp', 'kasane-2.webp'],
     lead: '「かさなる」をテーマにしたアートフェスのキービジュアル。ポスターからLPまで、重なる円のシステムで展開しました。',
     sections: [
@@ -137,7 +125,40 @@ export const works = [
       { h: 'Web', p: 'ポスターの構成をそのままスクロール体験に翻訳したLPを制作。会期中の更新にも耐える構造にしています。' },
     ],
   },
+  // body（リッチエディタ相当）の表示検証用。body があるので下の sections は表示されない。
+  // gallery なし＝TOPの3Dオブジェクトは cover だけで成立する（スマホも出ない）ことの確認も兼ねる。
+  {
+    slug: 'sample-article', sample: true,
+    title: 'Field Notes', category: 'web',
+    cover: 'tidewell-2.webp', gallery: [],
+    lead: 'ダミー／記事形式（body）の表示検証です。実際の制作実績ではありません。',
+    body: `<h2>記事形式の本文</h2>
+<p>microCMSのリッチエディタで書いた本文は、見出し・段落・<strong>強調</strong>・<a href="https://oc-to.com/">リンク</a>をそのまま表示します。</p>
+<ul><li>箇条書きも使えます</li><li>番号付きリストも同様です</li></ul>
+<blockquote><p>引用はオレンジの罫線で区切ります。</p></blockquote>
+<h3>YouTube埋め込み</h3>
+<p>動画は16:9で画面幅に追従します（下は差し替え前提のダミーID）。</p>
+<iframe width="560" height="315" src="https://www.youtube.com/embed/XXXXXXXXXXX" title="YouTube video player" frameborder="0" allowfullscreen></iframe>
+<p>スクリプトやイベント属性は出力されません。<script>alert('not rendered')</script></p>`,
+    sections: [{ h: 'Hidden', p: 'body があるため、この節は表示されません。' }],
+  },
+  // 鍵付き作品の表示検証用。TOPに白いファイル＋南京錠として並び、詳細ページは生成されない。
+  // パスワード（ビルド時の環境変数 WORKS_PASSWORD。未設定なら 'local-preview'）で解錠すると
+  // lead / sections / gallery がその場で開く。gallery があってもスマホオブジェクトは出さない。
+  {
+    slug: 'sample-locked', sample: true, locked: true,
+    title: 'Confidential Project', category: 'uiux',
+    cover: null, gallery: ['kumo-1.webp', 'genba-1.webp'],
+    lead: 'ダミー／鍵付き作品の表示検証です。解錠するとこの説明・本文ブロック・画像が表示されます。',
+    sections: [
+      { h: 'Challenge', p: '守秘のため公開範囲を限定している案件を想定した仮テキストです。' },
+      { h: 'Role', p: '担当範囲と関係者構成がここに入ります。\n改行もそのまま表示します。' },
+    ],
+  },
 ];
+
+// 鍵付き作品（locked=true）の閲覧パスワードはここに置かない。
+// ビルド時の環境変数 WORKS_PASSWORD から content.mjs が読む（CMS.md「鍵付き作品」参照）。
 
 export const categories = {
   web: 'Web Design',

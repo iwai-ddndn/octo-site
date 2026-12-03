@@ -9,7 +9,7 @@ try {
   await import('../../_site-source/build.mjs');
 } catch (error) {
   // Only known validation/status errors are safe to log. Never log response bodies or network errors.
-  const safe = String(error.message).match(/^\[(?:cms|publish)\] (?:works: HTTP \d{3}|No published works; keep the current live site unchanged\.|Sample works present; publication blocked\.|Required published works are missing\.|Invalid work URL\.|Duplicate work URLs\.|invalid works response|incomplete works pagination)$/);
+  const safe = String(error.message).match(/^\[(?:cms|publish)\] (?:works: HTTP \d{3}|No published works; keep the current live site unchanged\.|Sample works present; publication blocked\.|Required published works are missing\.|Invalid work URL\.|Duplicate work URLs\.|WORKS_PASSWORD is required for locked works\.|invalid works response|incomplete works pagination)$/);
   console.error(safe ? safe[0] : 'CMS build failed; no deployment artifact produced.');
   process.exitCode = 1;
 }
