@@ -364,7 +364,7 @@ if (wkScene) {
     const wio = new IntersectionObserver((es) => {
       if (!es.some((e) => e.isIntersecting)) return;
       wio.disconnect();
-      import('./works3d.js?v=works3d-drift-20261204').then((m) => m.init(wk)).catch((e) => {
+      import('./works3d.js?v=works3d-exposure-20261204').then((m) => m.init(wk)).catch((e) => {
         console.warn('[works3d] fallback to the scroll rail', e);
         wk.classList.remove('is-3d');
         fit();

@@ -16,7 +16,7 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import { RoundedBoxGeometry } from '../vendor/three/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/three/RoomEnvironment.js';
-import { TYPES, profileFor, makeItem, compose, composeLane, laneMode, clamp } from './works-layout.js?v=works3d-drift-20261204';
+import { TYPES, profileFor, makeItem, compose, composeLane, laneMode, clamp } from './works-layout.js?v=works3d-exposure-20261204';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -36,7 +36,23 @@ class Spring { // 半陰的オイラー。reduced-motion では即時
   snap() { this.x = this.t; this.v = 0; }
 }
 
-/* ---------------------------------------------------------------- materials（Services の3Dと同じ素材） */
+/* ---------------------------------------------------------------- 明るさ（ここだけで調整する）
+   Works は白い紙・白い画面が、紙色のページ（#f7f6f2）の上に正面を向いて大きく並ぶ。Services と同じ光量のままだと、
+   白い面がトーンマッピングの圧縮域（線形 0.76 以上）に入り、面の陰影も画像の明部もページの地色とほぼ同じ白に潰れる。
+   主光（影と立体感を作る）はそのままにして、陰影を埋めてしまう全方位の補助光と全体の露出を下げ、
+   白い面が圧縮域の手前に収まるようにする */
+const LOOK = {
+  exposure: 0.9,     // 全体の露出（1.0 → 0.9）
+  env: 0.42,         // RoomEnvironment の強さ（0.55 → 0.42）
+  hemi: 0.5,         // 半球光（0.7 → 0.5）
+  key: 2.3,          // 主光（据え置き）
+  rim: 0.9,          // 逆光（据え置き）
+  screenGlow: 0.1,   // 画面の自発光（0.22 → 0.1）。画像の暗部が浮いて白っぽくなるのを抑える
+  screenCoat: 0.35,  // 画面のクリアコート（0.55 → 0.35）。環境の映り込みによる白いもやを抑える
+  printSheen: 0.12,  // 印刷面のシーン（0.25 → 0.12）。斜めから見たときの白いベールを抑える
+};
+
+/* ---------------------------------------------------------------- materials（Services の3Dと同じ素材。画面と印刷面だけ LOOK で抑える） */
 const MAT = {
   paper: new THREE.MeshPhysicalMaterial({ color: '#f3f0e9', roughness: 0.72, sheen: 0.5, sheenRoughness: 0.7, sheenColor: new THREE.Color('#ffffff') }),
   white: new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.5 }),
@@ -45,9 +61,9 @@ const MAT = {
   line: new THREE.MeshPhysicalMaterial({ color: '#e4dfd4', roughness: 0.8 }),
 };
 const coverMat = (hex) => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.66, sheen: 0.35, sheenRoughness: 0.75, sheenColor: new THREE.Color('#ffffff') });
-const printMat = () => new THREE.MeshPhysicalMaterial({ roughness: 0.62, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new THREE.Color('#ffffff') });
+const printMat = () => new THREE.MeshPhysicalMaterial({ roughness: 0.62, sheen: LOOK.printSheen, sheenRoughness: 0.8, sheenColor: new THREE.Color('#ffffff') });
 const screenMat = () => {
-  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.32, clearcoat: 0.55, clearcoatRoughness: 0.18, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.22 });
+  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.32, clearcoat: LOOK.screenCoat, clearcoatRoughness: 0.18, emissive: new THREE.Color('#ffffff'), emissiveIntensity: LOOK.screenGlow });
   m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; // 下の白い板との Z ファイティング防止
   return m;
 };
@@ -280,7 +296,7 @@ export function init(section) {
   r.shadowMap.type = THREE.PCFSoftShadowMap;
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.NeutralToneMapping;
-  r.toneMappingExposure = 1.0;
+  r.toneMappingExposure = LOOK.exposure;
 
   const host = document.createElement('div');
   host.className = 'wk-gl';
@@ -302,14 +318,14 @@ export function init(section) {
   // 光
   const scene = new THREE.Scene();
   scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
-  scene.add(new THREE.HemisphereLight('#ffffff', '#f4c9ab', 0.7));
+  scene.environmentIntensity = LOOK.env;
+  scene.add(new THREE.HemisphereLight('#ffffff', '#f4c9ab', LOOK.hemi));
   const LDIR = new THREE.Vector3(-4.5, 9, 6).normalize();
-  const key = new THREE.DirectionalLight('#fff8ee', 2.3);
+  const key = new THREE.DirectionalLight('#fff8ee', LOOK.key);
   key.castShadow = true;
   key.shadow.bias = -0.0005; key.shadow.normalBias = 0.025;
   scene.add(key, key.target);
-  const rim = new THREE.DirectionalLight('#ffe3cf', 0.9);
+  const rim = new THREE.DirectionalLight('#ffe3cf', LOOK.rim);
   rim.position.set(5, 3, -6);
   scene.add(rim);
 
