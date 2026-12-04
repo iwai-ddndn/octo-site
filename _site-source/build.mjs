@@ -13,7 +13,7 @@ const { site, services, profile, works: allWorks, categories, copy, source, WORK
 // 鍵付き作品はTOPのグリッドにだけ並ぶ（本文はエンコードして埋め込む）。一覧・詳細ページ・件数には含めない
 const works = allWorks.filter((w) => !w.locked);
 const featured = allWorks.filter((w) => w.featured);
-const V = 'works3d-drift-20261204'; // CSS/JSのキャッシュ更新用
+const V = 'works3d-exposure-20261204'; // CSS/JSのキャッシュ更新用
 const DIMS = JSON.parse(readFileSync(new URL('./src/dims.json', import.meta.url)));
 
 const OUT = new URL('./public/', import.meta.url).pathname;
