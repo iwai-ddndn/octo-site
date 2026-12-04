@@ -61,7 +61,7 @@ function normalizeCms(c) {
     sections: (c.sections || []).filter(Boolean).map((s) => ({ h: plain(s.heading ?? s.h), p: plain(s.body ?? s.p) })).filter((s) => s.h || s.p),
     // リッチエディタ（任意）。サニタイズ済みHTMLで、詳細では sections より優先して表示する
     body: richText(c.body),
-    // 鍵付き作品（任意）。TOPのグリッドにだけ並び、詳細ページ・一覧には出さない
+    // 鍵付き作品（任意）。TOPに並び、パスワード付きの専用ページを持つ。Works一覧・Next project には出さない
     locked: c.locked === true,
   };
 }

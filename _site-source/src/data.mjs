@@ -143,9 +143,9 @@ export const works = [
 <p>スクリプトやイベント属性は出力されません。<script>alert('not rendered')</script></p>`,
     sections: [{ h: 'Hidden', p: 'body があるため、この節は表示されません。' }],
   },
-  // 鍵付き作品の表示検証用。TOPに白いファイル＋南京錠として並び、詳細ページは生成されない。
-  // パスワード（ビルド時の環境変数 WORKS_PASSWORD。未設定なら 'local-preview'）で解錠すると
-  // lead / sections / gallery がその場で開く。gallery があってもスマホオブジェクトは出さない。
+  // 鍵付き作品の表示検証用。TOPに白いファイル＋南京錠として並び、専用ページ works/sample-locked/ へ進む。
+  // そのページでパスワード（ビルド時の環境変数 WORKS_PASSWORD。未設定なら 'local-preview'）を入れると
+  // lead / sections / gallery が表示される。gallery があってもTOPにスマホオブジェクトは出さない。
   {
     slug: 'sample-locked', sample: true, locked: true,
     title: 'Confidential Project', category: 'uiux',

@@ -364,7 +364,7 @@ if (wkScene) {
     const wio = new IntersectionObserver((es) => {
       if (!es.some((e) => e.isIntersecting)) return;
       wio.disconnect();
-      import('./works3d.js?v=works3d-exposure-20261204').then((m) => m.init(wk)).catch((e) => {
+      import('./works3d.js?v=works-locked-page-20261204').then((m) => m.init(wk)).catch((e) => {
         console.warn('[works3d] fallback to the scroll rail', e);
         wk.classList.remove('is-3d');
         fit();
@@ -415,114 +415,53 @@ if (wkScene) {
   // 揺れは CSS（.wk-float / .wk-sway）で作品ごとに。画面外では止めて負荷を下げる（reduced-motion は CSS で停止）
   new IntersectionObserver(([e]) => wk.classList.toggle('is-off', !e.isIntersecting)).observe(wk);
 
-  // 鍵付き作品: パスワードで本文を復元し、その場でファイルを開く（DOMには開いている間だけ置く）
-  const lockBtns = $$('.wk-slot.is-locked .wk-hit', wk);
-  const pw = $('#wk-pw'), dv = $('#wk-dossier');
-  if (lockBtns.length && pw && dv) {
-    const pwCard = $('.wk-pw', pw), pwForm = $('form', pw), pwInput = $('input', pw), pwErr = $('.wk-pw-err', pw), pwTitle = $('.wk-pw-title', pw);
-    const dossier = $('.wk-dossier', dv), dTitle = $('#wk-d-title'), dBody = $('.wk-d-body', dv), dClose = $('.wk-d-close', dv);
-    const codec = () => import('./works-lock.js?v=works3d-20261203');
-    const decode = async (btn, pass) => (await codec()).decodeLocked(btn.dataset.lock, pass, btn.dataset.salt);
-    let pass = null, target = null, openBtn = null, back = null;
+  // 鍵付き作品もリンク（works/<slug>/ の専用ページへ）。パスワード入力と復元はそのページで行う（下の「locked work page」）
+}
 
-    // 閉じるアニメーション中に開き直しても、古い「閉じる」タイマーで隠さない
-    const seq = new WeakMap();
-    const bump = (veil) => { const n = (seq.get(veil) || 0) + 1; seq.set(veil, n); return n; };
-    const show = (veil) => { bump(veil); veil.hidden = false; void veil.offsetWidth; veil.classList.add('is-show'); };
-    const hide = (veil, after) => {
-      const n = bump(veil);
-      veil.classList.remove('is-show');
-      setTimeout(() => { if (seq.get(veil) === n) { veil.hidden = true; after?.(); } }, reduced ? 0 : 450);
-    };
-
-    function openPw(btn) {
-      target = btn; back = btn;
-      pwTitle.textContent = btn.dataset.title;
-      pwErr.textContent = ''; pwInput.value = '';
-      show(pw);
-      setTimeout(() => pwInput.focus(), 120);
+/* ------------------------------------------------------------------ locked work page（鍵付き作品の専用ページ） */
+// 本文はビルド時にエンコードして data-lock に埋めてある（平文は HTML に無い）。正しいパスワードで復元できたときだけ
+// このページの DOM に差し込む。パスワードも解錠状態も保存しない（読み込み直すと再入力）
+const lockGate = $('[data-lock-gate]');
+const lockOut = $('[data-lock-content]');
+if (lockGate && lockOut) {
+  const lockForm = $('form', lockGate), lockInput = $('input', lockForm), lockErr = $('.lk-err', lockGate), lockBtn = $('button[type=submit]', lockForm);
+  let busy = false;
+  const fail = (msg) => {
+    lockErr.textContent = msg;
+    lockForm.classList.remove('is-shake'); void lockForm.offsetWidth; lockForm.classList.add('is-shake');
+    lockInput.focus(); lockInput.select();
+  };
+  lockInput.addEventListener('input', () => { lockErr.textContent = ''; });
+  lockForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const pass = lockInput.value.trim();
+    if (!pass) return fail('パスワードを入力してください。');
+    busy = true; lockBtn.classList.add('is-sending');
+    let markup;
+    try {
+      const { decodeLocked } = await import('./works-lock.js?v=works-locked-page-20261204');
+      markup = decodeLocked(lockOut.dataset.lock, pass, lockOut.dataset.salt);
+    } catch (x) {
+      console.error(x);
+      return fail('読み込めませんでした。通信環境をご確認のうえ、もう一度お試しください。');
+    } finally {
+      busy = false; lockBtn.classList.remove('is-sending');
     }
-    function closePw(restore = true) {
-      hide(pw);
-      if (restore) back?.focus({ preventScroll: true });
-    }
-    // 小さな作品の位置から、ファイルが手前に開いてくるように見せる
-    const fromTransform = (btn) => {
-      // 3D 表示では works3d.js がオブジェクトの画面上の位置を渡す
-      const r = (wk.classList.contains('is-3d') && btn._wkRect?.()) || $('.wk-wrap', btn).getBoundingClientRect();
-      return `translate(-50%,-50%) translate(${r.left + r.width / 2 - innerWidth / 2}px,${r.top + r.height / 2 - innerHeight / 2}px) scale(.16) rotateX(28deg)`;
-    };
-    function openDossier(btn, markup) {
-      openBtn = btn; back = btn;
-      btn.closest('.wk-slot').classList.add('is-opening');
-      dTitle.textContent = btn.dataset.title;
-      dBody.innerHTML = markup;
-      bump(dv);
-      dv.hidden = false;
-      dossier.scrollTop = 0;
-      dossier.style.transition = 'none';
-      dossier.style.opacity = '0';
-      dossier.style.transform = fromTransform(btn);
-      void dossier.offsetWidth;
-      html.classList.add('is-locked');
-      setTimeout(() => {
-        dv.classList.add('is-show');
-        dossier.style.transition = '';
-        dossier.style.opacity = '1';
-        dossier.style.transform = 'translate(-50%,-50%)';
-        dClose.focus({ preventScroll: true });
-      }, reduced ? 0 : 380);
-    }
-    function closeDossier() {
-      if (!openBtn) return;
-      const btn = openBtn;
-      openBtn = null;
-      dossier.style.transform = fromTransform(btn);
-      dossier.style.opacity = '0';
-      html.classList.remove('is-locked');
-      // 閉じたら復元した本文をDOMから外す
-      hide(dv, () => { dBody.innerHTML = ''; });
-      setTimeout(() => { if (openBtn !== btn) btn.closest('.wk-slot').classList.remove('is-opening'); }, reduced ? 0 : 450);
-      btn.focus({ preventScroll: true });
-    }
-    const markUnlocked = () => lockBtns.forEach((b) => {
-      b.closest('.wk-slot').classList.add('is-unlocked');
-      const s = $('[data-wk-state]', b);
-      if (s) s.textContent = 'Unlocked';
-    });
-
-    lockBtns.forEach((btn) => btn.addEventListener('click', async () => {
-      if (pass) {
-        const markup = await decode(btn, pass);
-        if (markup != null) return openDossier(btn, markup);
-      }
-      openPw(btn);
-    }));
-    pwForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const p = pwInput.value.trim();
-      const markup = p && target ? await decode(target, p) : null;
-      if (markup == null) {
-        pwErr.textContent = 'パスワードが違います';
-        pwCard.classList.remove('is-shake'); void pwCard.offsetWidth; pwCard.classList.add('is-shake');
-        pwInput.select();
-        return;
-      }
-      pass = p; // 解錠状態はこのページを開いている間だけ（保存しない）
-      markUnlocked();
-      closePw(false);
-      setTimeout(() => openDossier(target, markup), reduced ? 0 : 420); // 先にシャックルを外す
-    });
-    $('.wk-pw-cancel', pw).addEventListener('click', () => closePw());
-    pw.addEventListener('click', (e) => { if (e.target === pw) closePw(); });
-    dClose.addEventListener('click', closeDossier);
-    dv.addEventListener('click', (e) => { if (e.target === dv) closeDossier(); });
-    addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
-      if (!pw.hidden && pw.classList.contains('is-show')) closePw();
-      else if (openBtn) closeDossier();
-    });
-  }
+    if (markup == null) return fail('パスワードが違います。');
+    lockInput.value = '';
+    lockInput.blur(); // スマホのキーボードを閉じる
+    lockOut.innerHTML = markup;
+    lockOut.hidden = false;
+    lockGate.hidden = true;
+    lockOut.closest('.work')?.classList.add('is-unlocked');
+    const state = $('[data-lock-state]');
+    if (state) state.textContent = 'Unlocked';
+    // 見出しの下から読めるように、本文の先頭へ（フォーカスも移す）
+    lockOut.focus({ preventScroll: true });
+    const y = lockOut.getBoundingClientRect().top + scrollY - (hd?.offsetHeight || 0) - 24;
+    if (y < scrollY) window.scrollTo({ top: Math.max(0, y), behavior: reduced ? 'auto' : 'smooth' });
+  });
 }
 
 /* ------------------------------------------------------------------ services: 3Dモデル（近づいたら読み込む） */

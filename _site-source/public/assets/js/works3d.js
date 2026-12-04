@@ -11,7 +11,7 @@
 //   data-kind  : web（ノートPC）/ app（タブレット）/ book（本）/ file（鍵付き＝白いファイル＋南京錠）
 //   data-cover : 前面の画像（cover）。無い・読めないときは題名の面
 //   data-phone : 隣に立つスマートフォンの画面（gallery の1枚目）。鍵付き作品には無い
-// 同じ DOM のリンク／ボタンが、下の一覧（キーボード・スクリーンリーダー導線）とクリック先を兼ねる。
+// 同じ DOM のリンクが、下の一覧（キーボード・スクリーンリーダー導線）とクリック先を兼ねる。鍵付き作品も専用ページへのリンク。
 // WebGL を使えないときは main.js が .is-3d を外し、CSS の横スクロール表示に戻す。
 import * as THREE from '../vendor/three/three.module.min.js';
 import { RoundedBoxGeometry } from '../vendor/three/RoundedBoxGeometry.js';
@@ -208,9 +208,9 @@ function tablet() {
   return { g, cover, update() {} };
 }
 // file: 鍵付き作品。白いファイル＋オレンジの南京錠。画像は貼らない（題名も面には出さない）
-//   ホバーで前板が少し開く。解錠（.is-unlocked）でシャックルが外れ、開いている間（.is-opening）は前板が倒れて紙がせり上がる
-function lockedFile(it) {
-  const g = group(), W = 2.4, H = 1.8, FH = H - 0.3, slot = it.work.slot;
+//   ホバーで前板が少し開く。解錠は専用ページ（works/<slug>/）で行うので、ここでは錠は閉じたまま
+function lockedFile() {
+  const g = group(), W = 2.4, H = 1.8, FH = H - 0.3;
   put(g, slab(W, H, 0.05, 0.1, MAT.white), 0, H / 2, -0.07);
   put(g, slab(0.95, 0.42, 0.05, 0.1, MAT.white), -W / 2 + 0.475, H + 0.08, -0.07);
   const paper = put(g, group(), 0, 0, 0);
@@ -230,17 +230,7 @@ function lockedFile(it) {
   const leg = new THREE.CylinderGeometry(0.06, 0.06, 0.14, 14);
   put(sh, mesh(leg, MAT.or), -0.44, 0.05, 0);
   put(sh, mesh(leg, MAT.or), 0, 0.05, 0);
-  let so = 0, su = 0;
-  return {
-    g, cover: null,
-    update(ex, h, dt = 0) {
-      const o = slot.classList.contains('is-opening') ? 1 : 0, u = slot.classList.contains('is-unlocked') ? 1 : 0;
-      so = reduced ? o : damp(so, o, 6, dt); su = reduced ? u : damp(su, u, 7, dt);
-      hinge.rotation.x = 0.1 + 0.16 * clamp(ex, 0, 1.25) + 0.8 * so;
-      paper.position.y = 0.5 * so;
-      sh.position.y = 0.16 + 0.14 * su; sh.rotation.y = -0.6 * su;
-    },
-  };
+  return { g, cover: null, update(ex) { hinge.rotation.x = 0.1 + 0.16 * clamp(ex, 0, 1.25); } };
 }
 // スマートフォン（gallery の1枚目）。本体の隣に立ち、同じ持ち上がり・リンクに乗る
 function phone(parent, [x, z, ry]) {
@@ -306,7 +296,7 @@ export function init(section) {
   const chip = document.createElement('div');
   chip.className = 'wk-chip mono';
   chip.setAttribute('aria-hidden', 'true');
-  chip.innerHTML = '<span class="wk-chip-no"></span><span class="wk-chip-tt"></span><span class="wk-chip-kd"></span><span class="wk-chip-tap">Tap again</span><span class="wk-chip-go">→</span>';
+  chip.innerHTML = '<span class="wk-chip-no"></span><span class="wk-chip-tt"></span><span class="wk-chip-kd"></span><span class="wk-chip-go">→</span>';
   const [chipNo, chipTitle, chipKind] = chip.children;
   const bar = document.createElement('i');
   bar.className = 'wk-bar';
@@ -521,7 +511,12 @@ export function init(section) {
   /* --- 入力 --- */
   const sx = new Spring(60, 12), sy = new Spring(60, 12); // カーソル傾き
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ptr = { x: 0, y: 0, in: false, t: 0 };
-  const drag = { id: -1, x: 0, sum: 0, on: false, endT: 0 };
+  // drag: 押している1本のポインター。x0/y0＝押した位置、it＝押した瞬間にその下にあった作品（タッチ・ペン）
+  const drag = { id: -1, x: 0, x0: 0, y0: 0, it: null, on: false, endT: -1e9, tapT: -1e9 };
+  let scrollT = -1e9; // ページが最後にスクロールした時刻。慣性スクロールを止めるためのタッチは、作品のタップにしない
+  addEventListener('scroll', () => { scrollT = performance.now(); }, { passive: true });
+  const DRAG_START = { mouse: 8, touch: 12, pen: 10 }; // 横にこれだけ動いたらドラッグ（px）。指は揺れるので広め
+  const TAP_SLOP = 14;                                  // 指を離すまでの移動がこれ以内ならタップ（px）
   let hot = null, cand = null, candT = 0, sticky = null, lastType = 'mouse', cursor = '';
   const setPtr = (e) => {
     const b = host.getBoundingClientRect();
@@ -531,10 +526,12 @@ export function init(section) {
   section.addEventListener('pointermove', (e) => {
     lastType = e.pointerType || 'mouse';
     // 横ドラッグ＝帯を流す（マウスもタッチも）。縦のスワイプはページのスクロールに渡す（touch-action: pan-y）
+    // ドラッグの開始は「押した位置からの横の移動量」で決める。移動量の累計で決めると、指の細かい揺れだけで
+    // タップがドラッグ扱いになり、何も起きなくなる
     if (e.pointerId === drag.id) {
       const dx = e.clientX - drag.x;
-      drag.x = e.clientX; drag.sum += Math.abs(dx);
-      if (!drag.on && drag.sum > 8 && state.canDrag) {
+      drag.x = e.clientX;
+      if (!drag.on && Math.abs(e.clientX - drag.x0) > (DRAG_START[lastType] || 8) && state.canDrag) {
         drag.on = true; sticky = null; ptr.in = false;
         section.classList.add('is-drag'); chip.classList.remove('is-press');
         try { host.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
@@ -546,13 +543,21 @@ export function init(section) {
     sx.t = clamp(ndc.x, -1.2, 1.2); sy.t = clamp(-ndc.y, -1.2, 1.2);
   });
   section.addEventListener('pointerleave', () => { ptr.in = false; sx.t = 0; sy.t = 0; });
+  // 指（・ペン）を離したとき: ドラッグでも縦スクロール（pointercancel）でもなければタップ。1回のタップで詳細へ進む。
+  // ブラウザが後から合成する click には頼らない（その click は下の click ハンドラーで無視し、二重に処理しない）
   const endDrag = (e) => {
     if (e.pointerId !== drag.id) return;
-    if (drag.on) { drag.endT = performance.now(); section.classList.remove('is-drag'); }
-    drag.id = -1; drag.on = false;
+    const dragged = drag.on, it = drag.it, now = performance.now();
+    if (dragged) { drag.endT = now; section.classList.remove('is-drag'); }
+    drag.id = -1; drag.on = false; drag.it = null;
+    if ((e.pointerType || 'mouse') === 'mouse') return; // マウスは click で処理する
+    drag.tapT = now;
+    if (e.type !== 'pointerup' || dragged || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > TAP_SLOP) return;
+    if (it) tap(it, e); else sticky = null;
   };
   addEventListener('pointerup', endDrag);
   addEventListener('pointercancel', endDrag);
+  addEventListener('pageshow', (e) => { if (e.persisted) sticky = null; }); // 「戻る」で復元されたとき、開いたままにしない
   // トラックパッドの横スワイプでも流れる（縦のホイールはページのスクロールのまま）
   section.addEventListener('wheel', (e) => {
     if (!state.canDrag || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
@@ -568,43 +573,44 @@ export function init(section) {
     return null;
   };
   // マウス: 押した瞬間に少し弾み（e.v += 7）、離したら詳細へ。押したまま横へ動かしたらドラッグ
+  // タッチ・ペン: 押した瞬間に指の下の作品を決めておき、離したら（endDrag）1回のタップで詳細へ。
+  //   離すまでに帯が流れたり、作品が持ち上がって位置が変わったりしても外さない
   host.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary === false) return; // 2本目の指は見ない
     lastType = e.pointerType || 'mouse';
-    drag.id = e.pointerId; drag.x = e.clientX; drag.sum = 0; drag.on = false;
-    if (lastType !== 'touch' && hot) { hot.e.v += 7; chip.classList.add('is-press'); }
+    drag.id = e.pointerId; drag.x = drag.x0 = e.clientX; drag.y0 = e.clientY; drag.on = false; drag.it = null;
+    if (lastType === 'mouse') { if (hot) { hot.e.v += 7; chip.classList.add('is-press'); } return; }
+    if (performance.now() - scrollT < 120) return;
+    setPtr(e);
+    drag.it = pick();
   });
-  // タッチ: 1回目のタップで開いてチップを出し、同じ作品の2回目のタップで詳細へ。何もない所のタップで閉じる
+  // タップした作品を開いて（チップも出る）、そのまま詳細へ。遷移ワイプの間、開いた姿が見える
+  function tap(it, e) {
+    sticky = it; it.e.v += 7;
+    go(it, e);
+  }
   host.addEventListener('click', (e) => {
     chip.classList.remove('is-press');
-    if (performance.now() - drag.endT < 300) return; // ドラッグの終わりはクリックにしない
-    if ((e.pointerType || lastType) === 'touch') {
+    const now = performance.now();
+    if (now - drag.endT < 300) return; // ドラッグの終わりはクリックにしない
+    if (now - drag.tapT < 700) return; // タッチ・ペンは pointerup で処理済み（ブラウザが合成した click）
+    if ((e.pointerType || lastType) !== 'mouse') { // pointerup を経ずに届いた click の保険
       setPtr(e);
       const it = pick();
-      if (!it) { sticky = null; return; }
-      if (sticky === it) { it.e.v += 7; go(it, e); } else sticky = it;
+      if (it) tap(it, e); else sticky = null;
       return;
     }
     if (hot) go(hot, e);
   });
-  // 詳細へ。DOM のリンク／ボタンを押したことにする（遷移ワイプ・鍵付き作品のパスワード入力は main.js の既存の処理）
+  // 詳細へ。DOM のリンクを押したことにする（遷移ワイプは main.js の既存の処理。鍵付き作品も専用ページへのリンク）
   function go(it, e) {
     const a = it.work.hit;
     if (!a) return;
-    if (it.work.locked || !a.href) { a.click(); return; }
+    if (!a.href) { a.click(); return; }
     if (e && (e.metaKey || e.ctrlKey || e.shiftKey)) { window.open(a.href, '_blank', 'noopener'); return; }
     a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: e?.clientX || 0, clientY: e?.clientY || 0 }));
   }
-  // 鍵付き作品のファイルが「その作品の位置から」開くように、画面上の位置を main.js へ渡す
   const v = new THREE.Vector3(), bx3 = new THREE.Box3();
-  for (const it of items) {
-    if (!it.work.locked || !it.work.hit) continue;
-    it.work.hit._wkRect = () => {
-      const b = host.getBoundingClientRect();
-      v.copy(it.cOff).add(it.root.position).applyMatrix4(pivot.matrixWorld).project(cam);
-      const x = b.left + (v.x * 0.5 + 0.5) * b.width, y = b.top + (-v.y * 0.5 + 0.5) * b.height;
-      return { left: x - 60, top: y - 60, width: 120, height: 120 };
-    };
-  }
 
   /* --- ループ --- */
   let inView = false, started = 0, last = performance.now(), shown = null, chipX = 0, chipY = 0;
@@ -716,7 +722,6 @@ export function init(section) {
         chipKind.textContent = hot.work.slot.querySelector('.wk-kind')?.textContent.trim() || '';
       }
       chip.classList.toggle('is-on', !!hot);
-      chip.classList.toggle('is-touch', !!hot && hot === sticky);
       items.forEach((it) => it.work.slot.classList.toggle('is-on', it === hot));
       bar.style.transform = `scaleX(${hot ? (items.indexOf(hot) + 1) / items.length : 0})`;
       // スマホの一覧（横スクロール）は、開いた作品の行まで送る
