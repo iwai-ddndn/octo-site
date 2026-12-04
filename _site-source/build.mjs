@@ -10,10 +10,13 @@ const content = await loadContent();
 // Check before any output writes. Local design previews remain available.
 if (process.env.MICROCMS_SERVICE_DOMAIN || process.env.CMS_PUBLISH === 'true') assertPublishable(content);
 const { site, services, profile, works: allWorks, categories, copy, source, WORKS_PASSWORD } = content;
-// 鍵付き作品はTOPのグリッドにだけ並ぶ（本文はエンコードして埋め込む）。一覧・詳細ページ・件数には含めない
+// 鍵付き作品はTOPの Selected Works に並び、専用ページ works/<slug>/ を持つ（本文はエンコードして埋め込み、パスワードで復元する）。
+// Works一覧・件数・Next project には含めない
 const works = allWorks.filter((w) => !w.locked);
 const featured = allWorks.filter((w) => w.featured);
-const V = 'works3d-exposure-20261204'; // CSS/JSのキャッシュ更新用
+// TOPに並ぶ鍵付き作品だけがページを持つ（featured=false の鍵付き作品はどこにも出さない。公開ブロック条件と同じ範囲）
+const lockedWorks = featured.filter((w) => w.locked);
+const V = 'works-locked-page-20261204'; // CSS/JSのキャッシュ更新用
 const DIMS = JSON.parse(readFileSync(new URL('./src/dims.json', import.meta.url)));
 
 const OUT = new URL('./public/', import.meta.url).pathname;
@@ -41,7 +44,7 @@ const split = (text) => {
 
 const marks = `<i class="reg tl"></i><i class="reg tr"></i><i class="reg bl"></i><i class="reg br"></i>`;
 
-function layout({ base, title, desc, path, og, body, page }) {
+function layout({ base, title, desc, path, og, body, page, noindex = false }) {
   const url = site.url + '/' + path;
   return `<!doctype html>
 <html lang="ja" data-page="${page}">
@@ -50,7 +53,7 @@ function layout({ base, title, desc, path, og, body, page }) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-${process.env.CMS_PREVIEW === 'true' ? '<meta name="robots" content="noindex, nofollow">' : ''}
+${process.env.CMS_PREVIEW === 'true' || noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <meta name="theme-color" content="#f7f6f2">
 <link rel="canonical" href="${url}">
 <meta property="og:type" content="website">
@@ -222,13 +225,14 @@ const workCard = (w, i, base, variant = '', style = '') => `<article class="card
 //       data-kind（形）: web=ノートPC / app=タブレット / book=本 / file=鍵付き。data-cover=前面の画像、data-phone=スマホの画面。
 //       形と並べ方の規則は public/assets/js/works-layout.js（ブラウザと共有。ビルド時に配置を検証する）。
 //   (B) 使えないとき: 以下の CSS 3D の横スクロール（フォールバック）。
-// 鍵付き作品の li には画像の URL を書き出さない（本文と同じく、解錠するまで HTML に現れない）。
+// 鍵付き作品の li も他と同じリンク（works/<slug>/ の専用ページへ）。TOPには題名しか書き出さない
+// （本文・カテゴリ・画像の URL は、専用ページにエンコードして埋め込んだものだけ）。
 //
 // (B) の構造:
-// カード（li > a/button）全体が平面のクリック領域。3D はカード内の .wk-wrap から始まり、中身は pointer-events:none。
+// カード（li > a）全体が平面のクリック領域。3D はカード内の .wk-wrap から始まり、中身は pointer-events:none。
 // 前面＝cover（象徴画像）。背表紙・小口・天地の厚みと、gallery 2〜3枚目の「重なるページ」は後ろで支える構造。
 // gallery 1枚目はメインの隣に立つスマートフォンの画面になる（同じ浮遊・揺れ・リンクに乗る）。
-// 鍵付き作品は白いファイル＋オレンジの南京錠。本文はパスワードでしか復元できない形で埋め込む。
+// 鍵付き作品は白いファイル＋オレンジの南京錠。
 // 横並びの各オブジェクトを少しだけ上下にずらす（カード＝クリック領域は動かさず、見た目だけ）
 const WK_OY = [-8, 10, -2, 14, -12, 6];
 const WK_RY = [-16, 20, -12, 18, -20, 14];
@@ -263,16 +267,29 @@ const LOCKED_OBJECT = `<span class="wk-file">
           <span class="wk-fd-paper">${[[16, 70, 1], [30, 116, 0], [42, 96, 0], [54, 106, 0], [66, 60, 1]].map(([t, wd, o]) => `<i class="wk-pl${o ? ' is-o' : ''}" style="top:${t}px;width:${wd}px"></i>`).join('')}</span>
           <span class="wk-fd-front">${[0, 1, 2].map((k) => `<i class="wk-fd-shape" ${z(k * 1.3)}></i>`).join('')}<span class="wk-fd-shape is-face" ${z(4)}><i class="wk-well"></i><span class="wk-lock"><i class="wk-shackle is-back"></i><i class="wk-shackle"></i>${[0, 1, 2, 3, 4].map((k) => `<i class="wk-lock-body is-slice" ${z(k * 1.8)}></i>`).join('')}<i class="wk-lock-body" ${z(9)}><i class="wk-key"></i></i></span></span></span>
         </span>`;
-// 解錠後に表示する内容（lead / body or sections / gallery）。ここで組んだHTMLをエンコードして埋め込む
+// 鍵付き作品の専用ページで、解錠後に表示する内容（カテゴリ / cover / lead / body or sections / gallery）。
+// ここで組んだHTMLをエンコードして埋め込む。通常の詳細ページ（workPage）と同じ組み方・同じクラスで、
+// 画像だけは素の <img>（網点の演出は読み込み時に初期化するもので、後から差し込む本文には掛けない）
 function lockedDetail(w, base) {
-  const meta = categories[w.category] ? esc(categories[w.category]) : '';
-  const text = w.body
-    ? `<div class="work-rich">${w.body}</div>`
-    : w.sections.map((s) => `<section class="wk-d-sec">${s.h ? `<h3>${plainText(s.h)}</h3>` : ''}${s.p ? `<p>${plainText(s.p)}</p>` : ''}</section>`).join('');
-  const gallery = w.gallery.length
-    ? `<div class="wk-d-gallery">${w.gallery.map((g, k) => `<img src="${esc(imgSrc(g, base))}" alt="${esc(w.title)} image ${k + 1}"${g.w ? ` width="${g.w}" height="${g.h}"` : ''} loading="lazy" decoding="async">`).join('')}</div>`
-    : '';
-  return `${meta ? `<p class="wk-d-meta mono">${meta}</p>` : ''}${w.lead ? `<p class="wk-d-lead">${plainText(w.lead)}</p>` : ''}${text}${gallery}`;
+  const img = (g, alt, cls) => `<figure class="lk-fig ${cls}"><img src="${esc(imgSrc(g, base))}" alt="${esc(alt)}"${g.w ? ` width="${g.w}" height="${g.h}"` : ''} loading="lazy" decoding="async"></figure>`;
+  const meta = categories[w.category] ? `<dl class="work-meta lk-meta mono"><div><dt>Service</dt><dd>${esc(categories[w.category])}</dd></div></dl>` : '';
+  const cover = w.cover ? img(w.cover, `${w.title} cover`, 'lk-cover') : '';
+  const text = w.lead || w.body || w.sections.length ? `<div class="work-body">
+    ${w.lead ? `<p class="label mono">( Overview )</p>
+    <p class="work-lead">${plainText(w.lead)}</p>` : ''}
+    ${w.body ? `<div class="work-rich">${w.body}</div>` : w.sections
+      .map((s, k) => `<section class="work-sec">
+      ${s.h ? `<h2 class="mono"><span>${pad(k + 1)}</span><span>${plainText(s.h)}</span></h2>` : ''}
+      ${s.p ? `<p>${plainText(s.p)}</p>` : ''}
+    </section>`)
+      .join('\n    ')}
+  </div>` : '';
+  const [first, ...rest] = w.gallery;
+  const gallery = first ? `<div class="work-gallery">
+    ${img(first, `${w.title} image 1`, 'g-wide')}
+    ${rest.map((g, k) => img(g, `${w.title} image ${k + 2}`, 'g-narrow')).join('')}
+  </div>` : '';
+  return `${meta}${cover}${text}${gallery}`;
 }
 // 個別の揺れ: 浮遊（上下＋Z回転）と首振り（X/Y回転）を別周期で重ね、作品ごとに周期・位相・向きをずらす。
 // 黄金比の小数部で散らすので、件数が増えても隣同士が同じ動きにならない（ビルドごとに変わらない）
@@ -327,9 +344,9 @@ function workSlot(w, i, base) {
   const pos = `--oy:${oy}px;${groundVars(w, i)}`;
   if (w.locked) {
     return `<li class="wk-slot is-locked" data-slug="${esc(w.slug)}" data-kind="file" style="${pos}">
-      <button class="wk-hit" type="button" data-cursor="Open" aria-haspopup="dialog" aria-label="${esc(w.title)}（非公開・パスワードが必要）" data-title="${esc(w.title)}" data-salt="${esc(w.slug)}" data-lock="${encodeLocked(lockedDetail(w, ''), WORKS_PASSWORD, w.slug)}">
-        ${inner(LOCKED_OBJECT, `${LOCK_ICON}<span data-wk-state>Locked</span>`)}
-      </button>
+      <a class="wk-hit" href="${base}works/${w.slug}/" data-cursor="Open" aria-label="${esc(w.title)}（限定公開・パスワードが必要）">
+        ${inner(LOCKED_OBJECT, `${LOCK_ICON}<span>Locked</span>`)}
+      </a>
     </li>`;
   }
   return `<li class="wk-slot"${sceneAttrs(w, base)} style="${pos}">
@@ -338,30 +355,6 @@ function workSlot(w, i, base) {
       </a>
     </li>`;
 }
-const lockDialogs = () => `
-<div class="wk-veil" id="wk-pw" role="dialog" aria-modal="true" aria-labelledby="wk-pw-title" aria-describedby="wk-pw-desc" hidden>
-  <div class="wk-pw">
-    <span class="wk-mini-lock" aria-hidden="true"><i></i><i></i></span>
-    <h2 class="wk-pw-title" id="wk-pw-title">Locked</h2>
-    <p class="wk-pw-desc" id="wk-pw-desc">限定公開の作品です。閲覧にはパスワードが必要です。</p>
-    <form class="wk-pw-form" autocomplete="off" novalidate>
-      <input type="password" name="password" placeholder="パスワード" aria-label="パスワード" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <button class="wk-pw-go" type="submit">開く</button>
-    </form>
-    <p class="wk-pw-err" role="alert"></p>
-    <button class="wk-pw-cancel" type="button">キャンセル</button>
-  </div>
-</div>
-<div class="wk-dveil" id="wk-dossier" hidden>
-  <article class="wk-dossier" role="dialog" aria-modal="true" aria-labelledby="wk-d-title">
-    <div class="wk-d-tab">
-      <p class="wk-d-t"><span class="wk-badge mono">Unlocked</span><b id="wk-d-title"></b></p>
-      <button class="wk-d-close" type="button" aria-label="閉じる"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    </div>
-    <div class="wk-d-body"></div>
-  </article>
-</div>`;
-
 // ---------- Home ----------
 function home() {
   const base = '';
@@ -417,7 +410,6 @@ function home() {
     </p>
   </div>` : ''}
 </section>
-${featured.some((w) => w.locked) ? lockDialogs() : ''}
 
 <section class="services" id="services" data-theme="blue">
   ${marks}
@@ -547,6 +539,43 @@ function workPage(w, i) {
   });
 }
 
+// ---------- Locked work（鍵付き作品の専用ページ） ----------
+// 他の作品と同じ URL（works/<slug>/）。ページに平文で書くのは題名だけで、カテゴリ・本文・画像の URL は
+// WORKS_PASSWORD でエンコードして data-lock に埋める。正しいパスワードで、このページの中で復元して表示する（main.js）。
+// 説明文・OG画像にも中身は出さず、検索にも載せない（noindex）。Works一覧・Next project の輪には入れない
+function lockedPage(w) {
+  const base = '../../';
+  const body = `
+<article class="work lk" data-theme="paper">
+  <header class="work-head">
+    ${marks}
+    <p class="work-crumb mono"><a href="${base}works/">Works</a><span>/</span><span class="lk-state">${LOCK_ICON}<span data-lock-state>Locked</span></span>${w.sample ? '<span class="sample">Sample project</span>' : ''}</p>
+    <h1 class="work-title">${split(w.title)}</h1>
+  </header>
+  <section class="lk-gate" data-lock-gate aria-labelledby="lk-gate-title">
+    <p class="label mono">( Private )</p>
+    <div class="lk-gate-body">
+      <h2 class="lk-gate-title" id="lk-gate-title">限定公開の作品です。</h2>
+      <p class="lk-gate-desc" id="lk-gate-desc">閲覧にはパスワードが必要です。お知らせしたパスワードを入力してください。</p>
+      <form class="lk-form" autocomplete="off" novalidate>
+        <label class="lk-field"><span class="mono">Password</span>
+          <input type="password" name="password" placeholder="パスワード" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="lk-gate-desc lk-err" required>
+        </label>
+        <button class="btn lk-go" type="submit"><span>Unlock</span>${ARROW}</button>
+      </form>
+      <p class="lk-err" id="lk-err" role="alert"></p>
+      <noscript><p class="lk-err">この作品の表示には JavaScript が必要です。</p></noscript>
+    </div>
+  </section>
+  <div class="lk-content" data-lock-content tabindex="-1" data-salt="${esc(w.slug)}" data-lock="${encodeLocked(lockedDetail(w, base), WORKS_PASSWORD, w.slug)}" hidden></div>
+  <p class="lk-back mono"><a class="link-more" href="${base}works/" data-cursor="Index"><span>All works / ${pad(works.length)}</span>${ARROW}</a></p>
+</article>`;
+  return layout({
+    base, page: 'work', path: `works/${w.slug}/`, og: 'assets/img/og.png', noindex: true,
+    title: `${w.title} | octo`, desc: '限定公開の作品です。閲覧にはパスワードが必要です。', body,
+  });
+}
+
 // ---------- 404 ----------
 // GitHub Pages はどの階層でも /404.html を返すため、アセットはルート絶対パスで参照する
 function notFound() {
@@ -571,6 +600,7 @@ checkWorksLayout();
 write('index.html', home());
 write('works/index.html', worksIndex());
 works.forEach((w, i) => write(`works/${w.slug}/index.html`, workPage(w, i)));
+lockedWorks.forEach((w) => write(`works/${w.slug}/index.html`, lockedPage(w)));
 write('404.html', notFound());
 write('CNAME', 'oc-to.com\n');
-console.log(`built from ${source}: home (${featured.length} featured), works index, ${works.length} work pages, 404`);
+console.log(`built from ${source}: home (${featured.length} featured), works index, ${works.length} work pages, ${lockedWorks.length} locked pages, 404`);

@@ -171,20 +171,26 @@ test('rich body replaces sections, keeps YouTube responsive and drops unsafe mar
   assert.doesNotMatch(html,/HIDDEN_SECTION|<script>alert|evil\.example|javascript:|onclick|onerror/);
 });
 
-test('locked works stay off detail pages and are not readable in the home HTML',async()=>{
+// 2026-12-04: 鍵付き作品はモーダルをやめ、専用ページ works/<slug>/ でパスワードを入力する形になった。
+// 本文はそのページにエンコードして埋め込み、TOP・ページのどちらの HTML にも平文では現れない。
+test('locked works get a password page and are not readable in the home or page HTML',async()=>{
   const {decodeLocked}=await import(new URL('../../_site-source/public/assets/js/works-lock.js',import.meta.url));
   const password='synthetic-test-password';
   const gallery=[{url:'https://images.microcms-assets.io/assets/locked-phone.png',width:750,height:1500}];
   const r=build(works.map((w,i)=>i===2?{...w,locked:true,gallery,lead:'SECRET_LEAD_TEXT',body:'<p>SECRET_BODY_TEXT</p>'}:w),200,{password});
   assert.equal(r.status,0,r.stderr);
-  assert.equal(r.details[2],null);
-  assert.doesNotMatch(r.home,/SECRET_LEAD_TEXT|SECRET_BODY_TEXT|works\/graphic\/|locked-phone|class="wk-pn/);
-  assert.match(r.home,/class="wk-slot is-locked"/);
-  const payload=r.home.match(/data-salt="graphic" data-lock="([^"]+)"/)[1];
+  const page=r.details[2];
+  assert.ok(page);
+  for(const html of [r.home,page]) assert.doesNotMatch(html,/SECRET_LEAD_TEXT|SECRET_BODY_TEXT|locked-phone|class="wk-pn/);
+  assert.match(r.home,/<li class="wk-slot is-locked"[^>]*>\s*<a class="wk-hit" href="works\/graphic\/"/);
+  assert.doesNotMatch(r.home,/data-lock=/);
+  assert.match(page,/<input type="password"/);
+  const payload=page.match(/data-salt="graphic" data-lock="([^"]+)"/)[1];
   assert.match(decodeLocked(payload,password,'graphic'),/SECRET_LEAD_TEXT[\s\S]*SECRET_BODY_TEXT/);
   assert.equal(decodeLocked(payload,'wrong-password','graphic'),null);
   assert.equal(decodeLocked(payload,'local-preview','graphic'),null);
-  for(const html of r.details.filter(Boolean)) assert.doesNotMatch(html,/works\/graphic\//);
+  // 鍵付き作品は他の作品の Next project には入らない
+  for(const html of r.details.filter((h,i)=>h&&i!==2)) assert.doesNotMatch(html,/works\/graphic\//);
 });
 
 test('locked works are never published with the local preview password',()=>{
