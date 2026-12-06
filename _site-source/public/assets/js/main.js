@@ -146,16 +146,10 @@ function samePage(u) {
   const norm = (p) => p.replace(/index\.html$/, '');
   return norm(u.pathname) === norm(location.pathname);
 }
-// サービス行へ飛ぶときの上の余白。タブレット以下で 3D のステージを上部に固定している間は、その下に見出しが出る位置まで下げる
-function svcOffset() {
-  const wrap = document.querySelector('.svc-wrap.is-pinned'), st = wrap && wrap.querySelector('.svc-stage');
-  if (!st || !st.offsetHeight || st.offsetWidth < wrap.offsetWidth * 0.9) return 120;
-  return (parseFloat(getComputedStyle(st).top) || 0) + st.offsetHeight + 16;
-}
 function scrollToHash(hash, smooth = true) {
   const t = hash && hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
   if (!t) return false;
-  const y = t.getBoundingClientRect().top + scrollY - (t.id.startsWith('svc-') ? svcOffset() : 0);
+  const y = t.getBoundingClientRect().top + scrollY - (t.id.startsWith('svc-') ? 120 : 0);
   window.scrollTo({ top: y, behavior: smooth && !reduced ? 'smooth' : 'auto' });
   return true;
 }
@@ -478,37 +472,19 @@ if (lockGate && lockOut) {
 }
 
 /* ------------------------------------------------------------------ services: 3Dモデル（近づいたら読み込む） */
-// 表示中のレイアウトの3Dだけ起動する。
-//  - PC: 右に画面固定のステージ
-//  - タブレット以下: 3D が使えるなら .svc-wrap に .is-pinned を付け、同じステージを上部に固定する（読んでいる間ずっとモデルが残る）。
-//    3D が使えない・読み込めない・画面が低すぎる（横向きのスマホ）ときは、従来どおり各行の下に置く
-const svcWrap = $('.svc-wrap');
-const svcAll = $$('.svc-3d');
-const svcFallback = () => { svcWrap?.classList.remove('is-pinned'); svcAll.forEach((el) => el.classList.add('is-fallback')); };
-// index.html のインラインスクリプトが、描画前に .is-pinned を先付けしている。ここまで来た印を付ける（印が無いまま load を迎えたら、インライン側が外す）
-if (svcWrap) svcWrap.dataset.svcBoot = '1';
-if (svcAll.length && !shared) svcFallback();
-if (svcAll.length && shared) {
-  svcWrap?.classList.add('is-pinned');
-  const booted = new Set();
-  let mod = null;
-  const boot = () => {
-    const els = svcAll.filter((el) => el.offsetParent !== null && !booted.has(el));
-    if (!els.length) return;
-    els.forEach((el) => booted.add(el));
-    (mod ||= import('./svc3d.js?v=svc-sticky-20261206')).then((m) => m.init(els)).catch((e) => {
-      console.warn('[svc3d] fallback to images', e);
-      svcFallback();
-    });
-  };
+// 表示中のレイアウトの3Dだけ起動する（PC=ステージ / タブレット以下=各行の下）
+const svc3d = $$('.svc-3d').filter((el) => el.offsetParent !== null);
+if (svc3d.length && !shared) svc3d.forEach((el) => el.classList.add('is-fallback'));
+if (svc3d.length && shared) {
   const lio = new IntersectionObserver((es) => {
     if (!es.some((e) => e.isIntersecting)) return;
     lio.disconnect();
-    boot();
-    // 回転・リサイズでレイアウト（ステージ / 各行の下）が入れ替わったら、新しく表示された側を起動する
-    ['(max-width: 1080px)', '(min-height: 560px)'].forEach((q) => matchMedia(q).addEventListener('change', boot));
+    import('./svc3d.js?v=svc-pc-sticky-20261206').then((m) => m.init(svc3d)).catch((e) => {
+      console.warn('[svc3d] fallback to images', e);
+      svc3d.forEach((el) => el.classList.add('is-fallback'));
+    });
   }, { rootMargin: '600px 0px' });
-  lio.observe(svcWrap || svcAll[0]);
+  svc3d.forEach((el) => lio.observe(el));
 }
 
 /* ------------------------------------------------------------------ burst stages */
