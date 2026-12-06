@@ -136,3 +136,37 @@ CMS編集とサイト反映は別です。既存の `publish-cms.yml` を `main 
 `publish=false` は成果物作成のみ。検証専用JSONはこのワークフローに渡さず、本番への反映は内容の承認後に実行します。
 キーと `WORKS_PASSWORD` は既存GitHub Repository Secrets内に保持。`site` APIは取得しません。
 公開0件・取得失敗・`sample=true`混入・必須の`unienter`欠落・鍵付き作品があるのに `WORKS_PASSWORD` 未設定の時は、出力前に停止します。
+
+## Notion 経路（追加・本番未接続）
+
+microCMS の代わりに Notion DB「webサイト: works」から同じ形のデータを作る経路です（`src/notion.mjs`）。
+テンプレート・公開ガードは microCMS と共通で、env を設定しない限り従来の経路のままです。
+
+| env | 役割 |
+| --- | --- |
+| `NOTION_TOKEN` ＋ `NOTION_DATABASE_ID`（または `NOTION_DATA_SOURCE_ID`） | 本番の Notion API から取得。片方だけ・microCMS の env と同時はエラー |
+| `NOTION_MOCK=<dir>` | 保存したレスポンス（`tests/fixtures/notion/` と同じ形）から組む。ネットワーク・`sharp` 不要 |
+| `WORKS_TOP_LIMIT` | TOP の Selected Works に並べる上限（既定 12、`0` で上限なし） |
+
+| Notion のプロパティ | 型 | 扱い |
+| --- | --- | --- |
+| `title` | タイトル | 作品名（必須） |
+| `公開状態` | セレクト（公開 / 未公開） | **「公開」の行だけ**がサイトに出る。それ以外はビルドから見えない。ステータス型ではなくセレクト型（型が違うとビルド冒頭で止まる） |
+| `category` | マルチセレクト | 最初のタグで決める。`Web design`→web / `AI creative`→ai / `UI/UX design`→uiux / `Graphic design`→graphic（旧表記の `UI/UX`・`Graphic`・`Web`・`AI` も同じ扱い）。対応表に無いタグはビルドを止める |
+| `slug` | テキスト | URL `works/<slug>/`。公開する行には必須（英小文字・数字・ハイフン） |
+| `order` | 数値 | 昇順。空の行は設定済みの行の後ろ（その中では作成日時の古い順）。空でもビルドは止まらない |
+| `cover-img` | ファイル | cover（1枚目を使用）。PC 画像 |
+| `cover-img(2)` | ファイル | `gallery` の先頭（＝TOP のスマホ画面）。SP 画像 |
+| `gallery-1` / `gallery-2` | ファイル | 現在の DB には無い。作れば `cover-img(2)` の後ろにこの順で `gallery` に続く（空は詰める）。未作成なら空扱い |
+| `locked` | チェックボックス | 鍵付き作品 |
+| （ページ本文） | ブロック | 記事本文。見出し1〜3→h2〜h4、段落、箇条書き・番号リスト、画像（キャプション可）、YouTube（動画・埋め込み・ブックマーク・URL だけの段落）、引用、コード、区切り線、表 |
+
+- 公開＝TOP 掲載です（`featured` の項目はありません）。上限を超えた分は Works 一覧と詳細には残り、TOP からだけ外れます。
+  **上限から外れた鍵付き作品はどこにも表示されません**（ビルドログに警告が出ます）。
+- 画像はビルド時にダウンロードし、WebP（最大幅 1800・q82）に変換して `public/assets/works/cms/<32桁の16進>.webp` に置きます。
+  ファイル名は中身のハッシュ由来で、鍵付き作品は `WORKS_PASSWORD` を混ぜます（パスワードを変えると URL も変わります）。
+  それでも URL を知っていれば見られる点は従来と同じです。守秘義務のある情報は載せないでください。
+- トグル・コールアウト・カラムは中身だけを出します（見た目は再現しません）。Notion にアップロードした動画・ファイル・PDF・
+  子ページ・インライン DB などは出力されません。いずれもビルドログに `[notion] 「作品名」: そのまま再現できないブロックがあります（種類×件数）` と出ます。
+- 疎通確認（何も書き出さない）：`NOTION_TOKEN=... NOTION_DATABASE_ID=... node _site-source/check-notion.mjs`
+- 検証：`node --test _site-source/tests/notion.test.mjs`（`sharp` の変換テストだけは `sharp` 未インストール時にスキップ）

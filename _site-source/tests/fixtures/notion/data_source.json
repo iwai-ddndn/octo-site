@@ -1,0 +1,23 @@
+{
+  "object": "data_source",
+  "id": "0d5ac0de-0000-4000-8000-000000000001",
+  "title": [{ "type": "text", "text": { "content": "webサイト: works", "link": null }, "plain_text": "webサイト: works", "href": null }],
+  "properties": {
+    "title": { "id": "title", "name": "title", "type": "title", "title": {} },
+    "category": { "id": "p%3Acat", "name": "category", "type": "multi_select", "multi_select": { "options": [
+      { "id": "o1", "name": "Web design", "color": "blue" },
+      { "id": "o2", "name": "UI/UX design", "color": "purple" },
+      { "id": "o3", "name": "Graphic design", "color": "orange" },
+      { "id": "o4", "name": "AI creative", "color": "green" }
+    ] } },
+    "cover-img": { "id": "p%3Acov", "name": "cover-img", "type": "files", "files": {} },
+    "cover-img(2)": { "id": "p%3Acv2", "name": "cover-img(2)", "type": "files", "files": {} },
+    "公開状態": { "id": "p%3Asts", "name": "公開状態", "type": "select", "select": { "options": [
+      { "id": "s1", "name": "未公開", "color": "gray" },
+      { "id": "s2", "name": "公開", "color": "green" }
+    ] } },
+    "locked": { "id": "p%3Alck", "name": "locked", "type": "checkbox", "checkbox": {} },
+    "slug": { "id": "p%3Aslg", "name": "slug", "type": "rich_text", "rich_text": {} },
+    "order": { "id": "p%3Aord", "name": "order", "type": "number", "number": { "format": "number" } }
+  }
+}

@@ -1,5 +1,5 @@
 // node build.mjs → public/ に index.html / works/index.html / works/<slug>/index.html / 404.html を生成する
-// コンテンツは src/content.mjs が「ローカル / microCMS / モック」から読み込む（CMS.md 参照）
+// コンテンツは src/content.mjs が「ローカル / microCMS / Notion / 各モック」から読み込む（CMS.md 参照）
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { loadContent, assertPublishable } from './src/content.mjs';
 import { unienterDetail, unienterMedia } from './src/unienter-detail.mjs';
@@ -8,7 +8,7 @@ import { kindOf, checkLayout } from './public/assets/js/works-layout.js';
 
 const content = await loadContent();
 // Check before any output writes. Local design previews remain available.
-if (process.env.MICROCMS_SERVICE_DOMAIN || process.env.CMS_PUBLISH === 'true') assertPublishable(content);
+if (process.env.MICROCMS_SERVICE_DOMAIN || process.env.NOTION_TOKEN || process.env.CMS_PUBLISH === 'true') assertPublishable(content);
 const { site, services, profile, works: allWorks, categories, copy, source, WORKS_PASSWORD } = content;
 // 鍵付き作品はTOPの Selected Works に並び、専用ページ works/<slug>/ を持つ（本文はエンコードして埋め込み、パスワードで復元する）。
 // Works一覧・件数・Next project には含めない
@@ -604,10 +604,20 @@ const write = (p, html) => {
   writeFileSync(OUT + p, html);
 };
 checkWorksLayout();
-write('index.html', home());
-write('works/index.html', worksIndex());
-works.forEach((w, i) => write(`works/${w.slug}/index.html`, workPage(w, i)));
-lockedWorks.forEach((w) => write(`works/${w.slug}/index.html`, lockedPage(w)));
-write('404.html', notFound());
-write('CNAME', 'oc-to.com\n');
+// 全ページを組み終えてから書き出す（途中で止まっても中途半端な出力を残さない）
+const pages = [
+  ['index.html', home()],
+  ['works/index.html', worksIndex()],
+  ...works.map((w, i) => [`works/${w.slug}/index.html`, workPage(w, i)]),
+  ...lockedWorks.map((w) => [`works/${w.slug}/index.html`, lockedPage(w)]),
+  ['404.html', notFound()],
+  ['CNAME', 'oc-to.com\n'],
+];
+// Notion 経路のみ: 1時間で失効する Notion の一時ファイル URL が出力に残っていたら、何も書かずに止める。
+// 通ったら、取り込んだ画像を public/assets/works/cms/ に書き出す（中身は毎ビルド作り直す）
+if (content.assets) {
+  if (pages.some(([, html]) => content.assets.leaked(html))) throw new Error('[publish] Notion file URL left in output.');
+  content.assets.write(OUT);
+}
+for (const [p, html] of pages) write(p, html);
 console.log(`built from ${source}: home (${featured.length} featured), works index, ${works.length} work pages, ${lockedWorks.length} locked pages, 404`);

@@ -1,7 +1,9 @@
 // コンテンツの読み込み口。ビルド時に1回だけ呼ばれる。
 //   - 環境変数 MICROCMS_SERVICE_DOMAIN / MICROCMS_API_KEY があれば microCMS から取得
 //   - MICROCMS_MOCK=<dir> なら microCMS 形式のJSON（works.json / site.json）を読む（ローカル検証用）
-//   - どちらも無ければ src/data.mjs のローカルデータ
+//   - NOTION_TOKEN / NOTION_DATABASE_ID があれば Notion DB から取得、NOTION_MOCK=<dir> なら保存したレスポンスを読む
+//     （src/notion.mjs が microCMS 形式のレコードに組み立て、下の normalizeCms にそのまま渡す）
+//   - どれも無ければ src/data.mjs のローカルデータ
 // どの経路でも同じ形（下の normalizeWork の戻り値）に揃えるので、テンプレート側は出どころを意識しない。
 import { readFileSync, existsSync } from 'node:fs';
 import * as local from './data.mjs';
@@ -100,9 +102,24 @@ export async function loadContent() {
   const key = process.env.MICROCMS_API_KEY;
   if (!mock && !!domain !== !!key) throw new Error('[cms] both MICROCMS_SERVICE_DOMAIN and MICROCMS_API_KEY are required');
   const live = domain && key;
-  let works, siteObj = null, source = 'local';
+  // Notion 経路: NOTION_MOCK=<dir>（保存したレスポンス）か、NOTION_TOKEN ＋ NOTION_DATABASE_ID（または NOTION_DATA_SOURCE_ID）。
+  // どれも無ければ従来の経路のまま。microCMS と同時に設定されていたら、どちらが本番か曖昧なので止める
+  const n = process.env;
+  const notionMock = n.NOTION_MOCK;
+  const notionId = n.NOTION_DATABASE_ID || n.NOTION_DATA_SOURCE_ID;
+  if (!notionMock && !!n.NOTION_TOKEN !== !!notionId) throw new Error('[notion] both NOTION_TOKEN and NOTION_DATABASE_ID (or NOTION_DATA_SOURCE_ID) are required');
+  const notion = notionMock || (n.NOTION_TOKEN && notionId);
+  if (notion && (mock || domain || key)) throw new Error('[content] microCMS と Notion の設定が両方あります。どちらか一方だけにしてください');
+  let works, siteObj = null, source = 'local', assets = null;
 
-  if (mock) {
+  if (notion) {
+    // Notion のコード（と、その先の sharp）はこの経路でだけ読み込む
+    const { loadNotionWorks } = await import('./notion.mjs');
+    const loaded = await loadNotionWorks(process.env);
+    works = loaded.records.map(normalizeCms);
+    assets = loaded.assets;
+    source = loaded.source;
+  } else if (mock) {
     const read = (f) => (existsSync(`${mock}/${f}`) ? JSON.parse(readFileSync(`${mock}/${f}`, 'utf8')) : null);
     works = read('works.json')?.contents.map(normalizeCms);
     siteObj = read('site.json');
@@ -125,7 +142,8 @@ export async function loadContent() {
   // 鍵付き作品の閲覧パスワードはソースに置かず、ビルド時の環境変数 WORKS_PASSWORD から読む（本番は GitHub Secrets）。
   // 未設定時はローカルプレビュー用の仮の値。公開ビルドでは assertPublishable が未設定を止める。
   const WORKS_PASSWORD = process.env.WORKS_PASSWORD || 'local-preview';
-  return { ...local, works, copy, source, WORKS_PASSWORD };
+  // assets: Notion 経路だけが持つ（取り込んだ画像の書き出しと、一時 URL の残留検査）。他の経路では null
+  return { ...local, works, copy, source, WORKS_PASSWORD, assets };
 }
 
 // Connectivity and editorial readiness are separate: zero published works is a valid API result.

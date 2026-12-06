@@ -2,3 +2,6 @@ public/index.html
 public/404.html
 public/CNAME
 public/works/
+# Notion 経路がビルドのたびに作り直す取り込み画像
+public/assets/works/cms/
+node_modules/

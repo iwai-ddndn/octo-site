@@ -1,0 +1,12 @@
+{
+  "object": "list",
+  "type": "block",
+  "has_more": false,
+  "next_cursor": null,
+  "results": [
+    { "object": "block", "id": "b0000000-0000-4000-8000-000000000001", "type": "paragraph", "has_children": false, "in_trash": false,
+      "paragraph": { "color": "default", "rich_text": [{ "type": "text", "text": { "content": "SECRET_NOTION_BODY", "link": null }, "plain_text": "SECRET_NOTION_BODY", "href": null }] } },
+    { "object": "block", "id": "b0000000-0000-4000-8000-000000000002", "type": "image", "has_children": false, "in_trash": false,
+      "image": { "type": "file", "file": { "url": "https://files.example.test/notion/secret-body.png", "expiry_time": "2026-12-06T10:00:00.000Z" }, "caption": [] } }
+  ]
+}

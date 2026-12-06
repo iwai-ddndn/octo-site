@@ -1,0 +1,10 @@
+{
+  "object": "list",
+  "type": "block",
+  "has_more": false,
+  "next_cursor": null,
+  "results": [
+    { "object": "block", "id": "d0000000-0000-4000-8000-000000000001", "type": "paragraph", "has_children": false, "in_trash": false,
+      "paragraph": { "color": "default", "rich_text": [{ "type": "text", "text": { "content": "DRAFT_ONLY_TEXT", "link": null }, "plain_text": "DRAFT_ONLY_TEXT", "href": null }] } }
+  ]
+}

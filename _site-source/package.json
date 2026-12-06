@@ -1,0 +1,14 @@
+{
+  "name": "octo-site-source",
+  "private": true,
+  "type": "module",
+  "description": "oc-to.com のビルド。依存は Notion 経路の画像変換（sharp）だけで、microCMS・ローカル・各モック経路は依存なしで動く",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "check:notion": "node check-notion.mjs"
+  },
+  "dependencies": {
+    "sharp": "^0.34.0"
+  }
+}

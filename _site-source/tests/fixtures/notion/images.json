@@ -1,0 +1,8 @@
+{
+  "https://files.example.test/notion/alpha-cover.png": { "file": "files/alpha-cover.svg", "width": 1200, "height": 800 },
+  "https://files.example.test/notion/alpha-phone.png": { "file": "files/alpha-phone.svg", "width": 750, "height": 1500 },
+  "https://files.example.test/notion/alpha-wide.png": { "file": "files/alpha-wide.svg", "width": 1600, "height": 900 },
+  "https://files.example.test/notion/alpha-body.png": { "file": "files/alpha-body.svg", "width": 1000, "height": 600 },
+  "https://files.example.test/notion/secret-cover.png": { "file": "files/secret-cover.svg", "width": 1200, "height": 900 },
+  "https://files.example.test/notion/secret-body.png": { "file": "files/secret-body.svg", "width": 640, "height": 480 }
+}
