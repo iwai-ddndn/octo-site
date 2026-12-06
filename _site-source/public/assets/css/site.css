@@ -436,9 +436,29 @@ html.is-loading .loader { display: block; }
   .svc-stage { display: none; }
   .svc { min-height: 0; }
   .svc-3d-inline { display: block; grid-column: 1 / -1; aspect-ratio: 3/2; margin-top: 12px; }
+  html.js .svc-wrap.is-staged .svc:not(.is-active) { opacity: 1; } /* 各行の下に置く配置では、行を薄くしない */
   .index-grid { grid-template-columns: repeat(2, 1fr); }
   .index-grid .card:nth-child(3n + 2) { margin-top: 0; }
   .index-grid .card:nth-child(2n) { margin-top: clamp(0px, 8vw, 96px); }
+}
+
+/* タブレット以下で 3D が動くとき（main.js が .is-pinned を付ける）: PC と同じステージを、リストの上に置いて画面上部に固定する。
+   サービスを読んでいる間ずっとモデルが残り、読んでいる行に合わせて切り替わる。.svc-wrap を抜けたら一緒に流れていく。
+   文章はステージの下をくぐる（ステージはセクションの地色で不透明）。
+   画面が低いとき（横向きのスマホ）は読む場所が残らないので固定しない。3D が使えない・JS 無効のときも、上の「各行の下」のまま */
+@media (max-width: 1080px) and (min-height: 560px) {
+  .svc-wrap.is-pinned .svc-stage {
+    display: block; grid-column: 1 / -1; order: -1; z-index: 2; background: var(--bg);
+    top: var(--hd); height: clamp(210px, 40svh, 360px); overflow: clip;
+  }
+  .svc-wrap.is-pinned .svc-3d-inline { display: none; }
+  .svc-wrap.is-pinned .svc-3d-stage { inset: 6px 0 40px; }
+  .svc-wrap.is-pinned .svc-3d-canvas { inset: 0; width: 100%; height: 100%; }
+  .svc-wrap.is-pinned .svc-stage-cap { bottom: 12px; }
+  .svc-wrap.is-pinned .svc-stage-bar { bottom: 0; }
+  .svc-wrap.is-pinned .svc { min-height: 50svh; }
+  .svc-wrap.is-pinned .svc:first-child { border-top: 0; }
+  html.js .svc-wrap.is-pinned.is-staged .svc:not(.is-active) { opacity: 0.32; }
 }
 
 @media (max-width: 760px) {
@@ -860,7 +880,7 @@ html.is-loading .loader { display: block; }
 }
 
 /* ---------- works (home): 3D のドリフト・ストリーム（WebGL） ----------
-   main.js が WebGL を使えると判断したら .wk に .is-3d を付け、works3d.js がキャンバス（.wk-gl）を差し込む。
+   index.html のインラインスクリプトが描画前に .wk へ .is-3d を先付けし（フォールバックの一瞬の表示を防ぐ）、main.js が WebGL を確かめて確定する。works3d.js がキャンバス（.wk-gl）を差し込む。
    枠・帯・区切り背景なし。キャンバスはセクション全面・透過で、モデルは見出しの下側にだけかぶる。
    上の横スクロール用の DOM（.wk-stage）は、そのまま下端の「作品の一覧」になる（CSS 3D のオブジェクトは出さない）。
    .is-3d が外れたら（WebGL 不可・読み込み失敗）上の横スクロール表示に戻る。 */
