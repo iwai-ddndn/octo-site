@@ -1,0 +1,10 @@
+{
+  "object": "list",
+  "type": "block",
+  "has_more": false,
+  "next_cursor": null,
+  "results": [
+    { "object": "block", "id": "a0000000-0000-4000-8000-000000000031", "type": "numbered_list_item", "has_children": false, "in_trash": false,
+      "numbered_list_item": { "color": "default", "rich_text": [{ "type": "text", "text": { "content": "Nested step", "link": null }, "plain_text": "Nested step", "href": null }] } }
+  ]
+}
