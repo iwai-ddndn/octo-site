@@ -266,6 +266,16 @@ html.js .svc-3d:not(.is-fallback) .svc-media { opacity: 0; pointer-events: none;
 .svc-3d-canvas { position: absolute; inset: -12% -8%; width: 116%; height: 124%; display: block; }
 .svc-3d-inline { display: none; }
 .svc-stage { grid-column: 7 / span 6; position: sticky; top: var(--hd); height: calc(100svh - var(--hd)); align-self: start; }
+/* PC: ステージが追従できる範囲は、置かれたグリッド領域（＝リストの高さ）まで。リストの下端が画面の下端に着いた時点で固定が外れるので、
+   そのままだと最後の行（04）は担当になった直後からモデルが流れていってしまう。
+   リストの下に「のりしろ」の行を足してステージの領域をそこまで伸ばし、04 を読み終えるまで固定を保つ。
+   のりしろはセクション下の余白を兼ねる（その分 .services の下余白は 0）ので、モデルは青いセクションの終わりと一緒に流れていく */
+@media (min-width: 1081px) {
+  .services { padding-bottom: 0; }
+  .svc-list { grid-row: 1; }
+  .svc-stage { grid-row: 1 / span 2; }
+  .svc-wrap::after { content: ''; grid-column: 1 / span 6; grid-row: 2; height: max(clamp(96px, 13vw, 200px), 40svh); }
+}
 .svc-3d-stage {
   position: absolute; inset: 8% 0 16%; opacity: 0; pointer-events: none;
   transform: translate3d(0, 28px, 0) scale(0.97); transition: opacity 0.7s var(--ease), transform 1.1s var(--ease);
@@ -436,29 +446,9 @@ html.is-loading .loader { display: block; }
   .svc-stage { display: none; }
   .svc { min-height: 0; }
   .svc-3d-inline { display: block; grid-column: 1 / -1; aspect-ratio: 3/2; margin-top: 12px; }
-  html.js .svc-wrap.is-staged .svc:not(.is-active) { opacity: 1; } /* 各行の下に置く配置では、行を薄くしない */
   .index-grid { grid-template-columns: repeat(2, 1fr); }
   .index-grid .card:nth-child(3n + 2) { margin-top: 0; }
   .index-grid .card:nth-child(2n) { margin-top: clamp(0px, 8vw, 96px); }
-}
-
-/* タブレット以下で 3D が動くとき（main.js が .is-pinned を付ける）: PC と同じステージを、リストの上に置いて画面上部に固定する。
-   サービスを読んでいる間ずっとモデルが残り、読んでいる行に合わせて切り替わる。.svc-wrap を抜けたら一緒に流れていく。
-   文章はステージの下をくぐる（ステージはセクションの地色で不透明）。
-   画面が低いとき（横向きのスマホ）は読む場所が残らないので固定しない。3D が使えない・JS 無効のときも、上の「各行の下」のまま */
-@media (max-width: 1080px) and (min-height: 560px) {
-  .svc-wrap.is-pinned .svc-stage {
-    display: block; grid-column: 1 / -1; order: -1; z-index: 2; background: var(--bg);
-    top: var(--hd); height: clamp(210px, 40svh, 360px); overflow: clip;
-  }
-  .svc-wrap.is-pinned .svc-3d-inline { display: none; }
-  .svc-wrap.is-pinned .svc-3d-stage { inset: 6px 0 40px; }
-  .svc-wrap.is-pinned .svc-3d-canvas { inset: 0; width: 100%; height: 100%; }
-  .svc-wrap.is-pinned .svc-stage-cap { bottom: 12px; }
-  .svc-wrap.is-pinned .svc-stage-bar { bottom: 0; }
-  .svc-wrap.is-pinned .svc { min-height: 50svh; }
-  .svc-wrap.is-pinned .svc:first-child { border-top: 0; }
-  html.js .svc-wrap.is-pinned.is-staged .svc:not(.is-active) { opacity: 0.32; }
 }
 
 @media (max-width: 760px) {

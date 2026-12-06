@@ -16,7 +16,7 @@ const works = allWorks.filter((w) => !w.locked);
 const featured = allWorks.filter((w) => w.featured);
 // TOPに並ぶ鍵付き作品だけがページを持つ（featured=false の鍵付き作品はどこにも出さない。公開ブロック条件と同じ範囲）
 const lockedWorks = featured.filter((w) => w.locked);
-const V = 'works-flash-20261206'; // CSS/JSのキャッシュ更新用
+const V = 'svc-pc-sticky-20261206'; // CSS/JSのキャッシュ更新用
 const DIMS = JSON.parse(readFileSync(new URL('./src/dims.json', import.meta.url)));
 
 const OUT = new URL('./public/', import.meta.url).pathname;
@@ -425,13 +425,6 @@ function home() {
     <h2 class="sec-title">${split('Services')}<sup class="mono">04</sup></h2>
   </div>
   <div class="svc-wrap">
-    <script>
-      // タブレット以下で 3D のステージを上部に固定する配置（.is-pinned）を、最初の描画の前に決める（後から切り替えるとページの高さが変わり、リロード時の位置がずれる）。
-      // WebGL が無い・main.js が動かなかったとき（data-svc-boot が付かない）は外して、各行の下に画像を置く配置に戻す。JS 無効ならそもそも付かない
-      (function(w){ if(!window.WebGLRenderingContext) return; w.classList.add('is-pinned');
-        addEventListener('load', function(){ if(!w.hasAttribute('data-svc-boot')) w.classList.remove('is-pinned'); });
-      })(document.currentScript.parentNode);
-    </script>
     <ol class="svc-list">
       ${services
         .map(

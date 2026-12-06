@@ -19,10 +19,6 @@ const ease = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));                 // 
 const back = (t) => (t <= 0 ? 0 : 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2)); // 少し行き過ぎて戻る
 const TAU = Math.PI * 2;
 
-// 「読んでいる行」を決める線（画面上端からの px）。通常は画面中央。
-// ステージを上部に固定する配置（タブレット以下の .is-pinned）では init() が、ステージの下に残る読む領域の中ほどに差し替える
-let focusY = () => innerHeight * 0.5;
-
 /* ---------------------------------------------------------------- materials */
 const MAT = {
   paper: new THREE.MeshPhysicalMaterial({ color: '#f3f0e9', roughness: 0.72, sheen: 0.5, sheenRoughness: 0.7, sheenColor: new THREE.Color('#ffffff') }),
@@ -572,7 +568,7 @@ class Mini {
   scrollOpen() {
     if (!this.row) return 0;
     const r = this.row.getBoundingClientRect();
-    const p = clamp((focusY() - r.top) / Math.max(1, r.height), 0, 1);
+    const p = clamp((innerHeight * 0.5 - r.top) / Math.max(1, r.height), 0, 1);
     return clamp(Math.sin(p * Math.PI) * 1.7 - 0.25, 0, 1);
   }
   resize() {
@@ -629,25 +625,10 @@ export function init(els) {
   const rows = [...document.querySelectorAll('.svc-list .svc')];
   const capNo = document.querySelector('[data-svc-no]'), capName = document.querySelector('[data-svc-name]'), bar = document.querySelector('[data-svc-bar]');
   if (staged.length) document.querySelector('.svc-wrap')?.classList.add('is-staged');
-  if (staged.length) {
-    const wrap = document.querySelector('.svc-wrap'), stage = document.querySelector('.svc-stage');
-    let line = 0;
-    const measure = () => {
-      line = innerHeight * 0.5;
-      // 上部固定（ステージがリストと同じ幅で上に載っている）: ステージの下端から画面下端までの 40% の位置
-      if (!wrap || !stage || !wrap.classList.contains('is-pinned') || !stage.offsetHeight || stage.offsetWidth < wrap.offsetWidth * 0.9) return;
-      const bottom = (parseFloat(getComputedStyle(stage).top) || 0) + stage.offsetHeight;
-      line = bottom + Math.max(0, innerHeight - bottom) * 0.4;
-    };
-    measure();
-    addEventListener('resize', measure);
-    if (stage) new ResizeObserver(measure).observe(stage);
-    focusY = () => line;
-  }
   let current = -1;
   const pick = () => {
     if (!staged.length || !rows.length) return;
-    const mid = focusY();
+    const mid = innerHeight * 0.5;
     let idx = 0;
     rows.forEach((r, i) => { if (r.getBoundingClientRect().top <= mid) idx = i; });
     if (idx === current) return;
