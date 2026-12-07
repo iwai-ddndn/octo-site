@@ -472,14 +472,14 @@ if (lockGate && lockOut) {
 }
 
 /* ------------------------------------------------------------------ services: 3Dモデル（近づいたら読み込む） */
-// 表示中のレイアウトの3Dだけ起動する（PC=ステージ / タブレット以下=各行の下）
+// 表示中のレイアウトの3Dだけ起動する（PC=右の列に積んだモデル / タブレット以下=各行の下）
 const svc3d = $$('.svc-3d').filter((el) => el.offsetParent !== null);
 if (svc3d.length && !shared) svc3d.forEach((el) => el.classList.add('is-fallback'));
 if (svc3d.length && shared) {
   const lio = new IntersectionObserver((es) => {
     if (!es.some((e) => e.isIntersecting)) return;
     lio.disconnect();
-    import('./svc3d.js?v=svc-pc-sticky-20261206').then((m) => m.init(svc3d)).catch((e) => {
+    import('./svc3d.js?v=svc-stack-20261206').then((m) => m.init(svc3d)).catch((e) => {
       console.warn('[svc3d] fallback to images', e);
       svc3d.forEach((el) => el.classList.add('is-fallback'));
     });

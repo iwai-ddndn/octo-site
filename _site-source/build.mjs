@@ -16,7 +16,7 @@ const works = allWorks.filter((w) => !w.locked);
 const featured = allWorks.filter((w) => w.featured);
 // TOPに並ぶ鍵付き作品だけがページを持つ（featured=false の鍵付き作品はどこにも出さない。公開ブロック条件と同じ範囲）
 const lockedWorks = featured.filter((w) => w.locked);
-const V = 'svc-pc-sticky-20261206'; // CSS/JSのキャッシュ更新用
+const V = 'svc-stack-20261206'; // CSS/JSのキャッシュ更新用
 const DIMS = JSON.parse(readFileSync(new URL('./src/dims.json', import.meta.url)));
 
 const OUT = new URL('./public/', import.meta.url).pathname;
@@ -424,7 +424,7 @@ function home() {
     <p class="label mono">( Services )</p>
     <h2 class="sec-title">${split('Services')}<sup class="mono">04</sup></h2>
   </div>
-  <div class="svc-wrap">
+  <div class="svc-wrap" style="--svc-n:${services.length}">
     <ol class="svc-list">
       ${services
         .map(
@@ -440,9 +440,15 @@ function home() {
         .join('\n      ')}
     </ol>
     <div class="svc-stage" aria-hidden="true">
-      ${services.map((s, i) => `<div class="svc-3d svc-3d-stage${i ? '' : ' is-active'}" data-scene="${s.key}">${media(asset(`img/${s.img}`), '', { base, cls: 'svc-media', ratio: '3/2', preset: 'serviceOrange' })}</div>`).join('')}
-      <p class="svc-stage-cap mono"><b data-svc-no>01</b><span>/ ${pad(services.length)}</span><span class="svc-stage-name" data-svc-name>${esc(services[0].title)}</span></p>
-      <p class="svc-stage-bar"><i data-svc-bar></i></p>
+      ${services
+        .map(
+          (s, i) => `<div class="svc-slot"><div class="svc-slot-in">
+        <div class="svc-3d svc-3d-stage" data-scene="${s.key}">${media(asset(`img/${s.img}`), '', { base, cls: 'svc-media', ratio: '3/2', preset: 'serviceOrange' })}</div>
+        <p class="svc-stage-cap mono"><b>${s.no}</b><span>/ ${pad(services.length)}</span><span class="svc-stage-name">${esc(s.title)}</span></p>
+        <p class="svc-stage-bar"><i style="transform:scaleX(${(i + 1) / services.length})"></i></p>
+      </div></div>`
+        )
+        .join('\n      ')}
     </div>
   </div>
 </section>

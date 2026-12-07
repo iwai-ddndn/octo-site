@@ -539,8 +539,9 @@ class Mini {
     this.last = performance.now();
     // 駆動: スクロール（担当サービス行が画面中央を通る間に開いて閉じる）＋セクション全体でのカーソル傾き
     this.row = document.getElementById(`svc-${kind}`);
-    this.staged = el.classList.contains('svc-3d-stage'); // PCのステージ（アクティブな1つだけ描く）
-    this.active = !this.staged;
+    // PC: 右の列に縦に積んだモデル。4つとも常に組み上がった状態でそこにあり、列ごとページと一緒にスクロールする。
+    // 差し替えも登場（組み上げ）の演出もしない。描くのは画面に入っている間だけ（描画を止めても最後の絵は残る）
+    this.staged = el.classList.contains('svc-3d-stage');
     this.pointerOn = false;
     const section = el.closest('.services') || el;
     section.addEventListener('pointermove', (e) => {
@@ -554,15 +555,9 @@ class Mini {
     // クリックで層がポンと飛び出して戻る（沈ませる方向には弾ませない）
     el.addEventListener('pointerdown', () => { this.se.v += 7; });
     new ResizeObserver(() => this.resize()).observe(el);
-    new IntersectionObserver(([e]) => { this.inView = e.isIntersecting; }, { threshold: [0, 0.2] }).observe(el);
+    // 積んだ列は画面に入る少し手前から描き始める（入ってくる時点で動いている状態にする）
+    new IntersectionObserver(([e]) => { this.inView = e.isIntersecting; }, { threshold: [0, 0.2], rootMargin: this.staged ? '25% 0px' : '0px' }).observe(el);
     this.resize();
-  }
-  // ステージで担当になった瞬間に組み上げ直す
-  setActive(on) {
-    if (on === this.active) return;
-    this.active = on;
-    this.el.classList.toggle('is-active', on);
-    if (on) { this.started = performance.now(); this.last = this.started; this.se.x = this.sh.x = 0; }
   }
   // 担当行の通過度合い 0→1→0（行の中央が画面中央に来たとき最大）
   scrollOpen() {
@@ -575,6 +570,7 @@ class Mini {
     const cw = this.r.domElement.clientWidth, ch = this.r.domElement.clientHeight;
     if (!cw || !ch) return;
     this.r.setSize(cw, ch, false);
+    this.drawn = false; // サイズ変更でキャンバスは消える。次のフレームで描き直す
     this.cam.aspect = cw / ch;
     const size = this.box.getSize(new THREE.Vector3()), ctr = this.box.getCenter(new THREE.Vector3());
     const tan = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2));
@@ -590,14 +586,18 @@ class Mini {
     this.cam.updateProjectionMatrix();
   }
   tick(now) {
-    if (!this.inView || !this.active) { this.last = now; return; }
+    // 画面外では描かない。ただし積んだ列のモデルは、まだ一度も描いていない（またはリサイズで絵が消えた）なら
+    // 画面外でも1回は描いておく: スクロールで入ってきた瞬間に空のキャンバスが見えないようにするため
+    if (!this.inView && !(this.staged && !this.drawn)) { this.last = now; return; }
     if (!this.started) this.started = now;
     const dt = Math.min(1 / 30, (now - this.last) / 1000);
     this.last = now;
     const t = now / 1000, st = this.st;
-    st.intro = reduced ? 1 : ease(clamp((now - this.started) / 2000, 0, 1));
+    // 積んだ列のモデルは最初から完成形（組み上げの演出なし）。タブレット以下の行内モデルは従来どおり初回だけ組み上がる
+    st.intro = reduced || this.staged ? 1 : ease(clamp((now - this.started) / 2000, 0, 1));
     // 組み上がってから開く（イントロ中は閉じたまま）
-    const open = Math.max(this.scrollOpen(), this.pointerOn ? 1 : 0) * clamp(st.intro * 1.6 - 0.6, 0, 1);
+    // 積んだ列ではスクロールでは開かない（項目の切り替わりに分解の動きを入れない）。カーソルを載せたときだけ開く
+    const open = Math.max(this.staged ? 0 : this.scrollOpen(), this.pointerOn ? 1 : 0) * clamp(st.intro * 1.6 - 0.6, 0, 1);
     this.sh.t = open; this.se.t = open;
     const px = this.sx.step(dt), py = this.sy.step(dt);
     st.hover = clamp(this.sh.step(dt), 0, 1);
@@ -606,6 +606,7 @@ class Mini {
     this.pivot.rotation.x = py * 0.07;
     this.built.update(t, st);
     this.r.render(this.scene, this.cam);
+    this.drawn = true;
   }
 }
 
@@ -620,10 +621,10 @@ export function init(els) {
       el.classList.add('is-fallback');
     }
   }
-  // PCのステージ: 画面中央にあるサービス行を担当にし、キャプションと進捗を更新
+  // PCの積んだ列: 画面中央にあるサービス行の文字を強調するだけ。モデル側は何も切り替えない
+  // （各モデルは自分の枠に常にあり、キャプションも枠ごとに固定で書いてある）
   const staged = minis.filter((m) => m.staged);
   const rows = [...document.querySelectorAll('.svc-list .svc')];
-  const capNo = document.querySelector('[data-svc-no]'), capName = document.querySelector('[data-svc-name]'), bar = document.querySelector('[data-svc-bar]');
   if (staged.length) document.querySelector('.svc-wrap')?.classList.add('is-staged');
   let current = -1;
   const pick = () => {
@@ -633,12 +634,7 @@ export function init(els) {
     rows.forEach((r, i) => { if (r.getBoundingClientRect().top <= mid) idx = i; });
     if (idx === current) return;
     current = idx;
-    const key = rows[idx].dataset.key;
-    staged.forEach((m) => m.setActive(m.el.dataset.scene === key));
     rows.forEach((r, i) => r.classList.toggle('is-active', i === idx));
-    if (capNo) capNo.textContent = String(idx + 1).padStart(2, '0');
-    if (capName) capName.textContent = rows[idx].querySelector('.svc-title')?.textContent || '';
-    if (bar) bar.style.transform = `scaleX(${(idx + 1) / rows.length})`;
   };
   const loop = (now) => { pick(); minis.forEach((m) => m.tick(now)); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

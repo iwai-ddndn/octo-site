@@ -240,7 +240,7 @@ html.js .ht.is-fallback img { opacity: 1; }
 .card-link:hover .ht { clip-path: inset(10px); }
 
 /* ---------- services ---------- */
-/* PC: 左にサービスのリスト、右に画面固定の3Dステージ。スクロールで読んでいるサービスに切り替わる */
+/* PC: 左にサービスのリスト、右に4つのモデルを縦に積んだ列。モデルは差し替えず、列ごとページと一緒にスクロールする */
 .services { overflow-x: clip; } /* hidden だと sticky が効かない */
 .svc-wrap { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--g); }
 .svc-list { grid-column: 1 / span 6; border-bottom: 1px solid var(--rule); }
@@ -265,28 +265,33 @@ html.js .svc-wrap.is-staged .svc:not(.is-active) { opacity: 0.32; }
 html.js .svc-3d:not(.is-fallback) .svc-media { opacity: 0; pointer-events: none; }
 .svc-3d-canvas { position: absolute; inset: -12% -8%; width: 116%; height: 124%; display: block; }
 .svc-3d-inline { display: none; }
-.svc-stage { grid-column: 7 / span 6; position: sticky; top: var(--hd); height: calc(100svh - var(--hd)); align-self: start; }
-/* PC: ステージが追従できる範囲は、置かれたグリッド領域（＝リストの高さ）まで。リストの下端が画面の下端に着いた時点で固定が外れるので、
-   そのままだと最後の行（04）は担当になった直後からモデルが流れていってしまう。
-   リストの下に「のりしろ」の行を足してステージの領域をそこまで伸ばし、04 を読み終えるまで固定を保つ。
-   のりしろはセクション下の余白を兼ねる（その分 .services の下余白は 0）ので、モデルは青いセクションの終わりと一緒に流れていく */
-@media (min-width: 1081px) {
-  .services { padding-bottom: 0; }
-  .svc-list { grid-row: 1; }
-  .svc-stage { grid-row: 1 / span 2; }
-  .svc-wrap::after { content: ''; grid-column: 1 / span 6; grid-row: 2; height: max(clamp(96px, 13vw, 200px), 40svh); }
+/* 積んだ列（.svc-stage）: サービス1行につき1枠（.svc-slot）。枠の高さは対応する行と同じで、列全体は普通のフローに置く。
+   枠の中身（モデル＋キャプション）だけが sticky なので、その行を読んでいる間はモデルが画面の中央付近に留まり、
+   行が終わると枠の下端に押されて、次のモデルを下に連ねたままページと同じ速さで上へ流れていく。
+   スクロールに連動する JS も、表示の切り替え（opacity/transform のトランジション）も無い。4つとも常にそこにある */
+.svc-stage { grid-column: 7 / span 6; display: flex; flex-direction: column; }
+.svc-slot {
+  flex: 1 1 0; min-height: 0; /* subgrid が無い環境ではリストの高さを等分する */
+  /* モデル枠の高さ: 列幅（= 50vw - 1.5g）の 2/3。背の低い画面でも行の中で留まる余地が残るよう 52svh で頭打ち */
+  --svc-h: min(calc((100vw - 3 * var(--g)) / 3), 52svh);
 }
-.svc-3d-stage {
-  position: absolute; inset: 8% 0 16%; opacity: 0; pointer-events: none;
-  transform: translate3d(0, 28px, 0) scale(0.97); transition: opacity 0.7s var(--ease), transform 1.1s var(--ease);
-}
-.svc-3d-stage.is-active { opacity: 1; transform: none; pointer-events: auto; }
-.svc-3d-stage .svc-media { position: absolute; inset: 0; margin: auto; height: auto; top: 50%; transform: translateY(-50%); }
-.svc-stage-cap { position: absolute; left: 0; bottom: 7%; display: flex; gap: 10px; align-items: baseline; text-transform: uppercase; }
+.svc-slot-in { position: sticky; top: calc(var(--hd) + (100svh - var(--hd) - var(--svc-h)) / 2); }
+.svc-3d-stage { width: min(100%, calc(var(--svc-h) * 1.5)); aspect-ratio: 3/2; margin-inline: auto; }
+.svc-stage-cap { display: flex; gap: 10px; align-items: baseline; text-transform: uppercase; margin-top: 5svh; }
 .svc-stage-cap b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .svc-stage-name { margin-left: 8px; }
-.svc-stage-bar { position: absolute; left: 0; right: 0; bottom: 5%; height: 1px; background: var(--rule); }
-.svc-stage-bar i { position: absolute; inset: 0; background: currentColor; transform-origin: left; transform: scaleX(0.25); transition: transform 0.6s var(--ease); }
+.svc-stage-bar { position: relative; height: 1px; margin-top: 10px; background: var(--rule); }
+.svc-stage-bar i { position: absolute; inset: 0; background: currentColor; transform-origin: left; }
+@media (min-width: 1081px) {
+  /* モデル一式（約 60svh）が行の中で留まれるだけの高さを行に持たせる。差の分だけモデルが画面中央に留まる */
+  .svc { min-height: 84svh; }
+  /* リストと列で行の高さを共有し、枠を行にぴったり揃える（--svc-n はビルドが入れるサービス数） */
+  @supports (grid-template-rows: subgrid) {
+    .svc-list, .svc-stage { grid-row: 1 / span var(--svc-n, 4); display: grid; grid-template-rows: subgrid; }
+    .svc-list { grid-template-columns: minmax(0, 1fr); }
+    .svc-stage { grid-template-columns: minmax(0, 1fr); }
+  }
+}
 
 /* ---------- about ---------- */
 .about-grid { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--g); align-items: start; }
