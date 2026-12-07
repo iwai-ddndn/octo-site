@@ -23,13 +23,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The Notion path converts images with sharp (the only dependency of _site-source).
+      - name: Install site build dependencies
+        run: npm ci
+        working-directory: _site-source
       - name: Test publication safety without credentials
         run: node --test .github/scripts/cms-release.test.mjs
+      - name: Test the Notion source without credentials
+        run: node --test _site-source/tests/notion.test.mjs
       - name: Build from published works only
         run: node .github/scripts/build-cms-release.mjs
         env:
-          MICROCMS_SERVICE_DOMAIN: ${{ secrets.MICROCMS_SERVICE_DOMAIN }}
-          MICROCMS_API_KEY: ${{ secrets.MICROCMS_API_KEY }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATABASE_ID: 42e9ea56-da20-8065-bc96-c4a09caf6a69
           CMS_REQUIRED_IDS: unienter
           WORKS_PASSWORD: ${{ secrets.WORKS_PASSWORD }}
       - name: Upload validated site
