@@ -15,8 +15,11 @@ export const site = {
 export const copy = {
   heroLine1: 'Design',
   heroLine2: 'with AI.',
-  statement: 'デザインとAI活用を\n[[高品質]]で提供します。\nラフな相談から\n[[ローンチまで]]お任せください。',
-  statementEn: 'octo is a multi-disciplinary design studio by Soichiro Iwai. Web, UI/UX, graphic and AI — from the first rough idea to the final file, all the way through.',
+  heroJa: 'octoはAIを活用して、マルチなメディアをデザインするデザインスタジオです。', // FV の英字見出しの直下
+  // 改行はこの2行に固定（\n → <br>）
+  statement: 'デジタルとAIが得意な\nデザインスタジオです。',
+  // About の小さい段落（キー名は CMS との互換のため statementEn のまま。中身は和文）
+  statementEn: 'Web, UI/UX, Graphic, AI。どの領域でもラフな相談からローンチまで対応します。',
   worksLead: 'Scroll sideways — select to open', // 横スクロール表示（WebGL が使えないとき）
   worksLead3d: 'Hover — open / Drag — flow / Click — detail', // 3D 表示
   ctaLine1: 'Start rough,',
