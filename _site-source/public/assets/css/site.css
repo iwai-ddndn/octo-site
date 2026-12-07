@@ -961,15 +961,19 @@ html.is-loading .loader { display: block; }
   .wk-chip-tt { font-size: 14px; }
 }
 
-/* ---------- work detail: リッチテキスト本文（CMS body） ---------- */
+/* ---------- work detail: リッチテキスト本文（CMS body） ----------
+   タイポグラフィは UniEnter 詳細（.work-sec）に合わせる。見出しは .work-sec h2 と同じ等幅 12px・大文字・青で、
+   h2 は上に罫＋20px、見出しどうしの間隔はセクション間（.work-body の row-gap）と同じ。
+   段落は 16px / 2.1 で、行長も .work-sec p と同じ 6 カラム幅に抑える（画像・表は 7 カラム幅のまま） */
 .work-rich { grid-column: 4 / span 7; font-size: 16px; line-height: 2.1; color: var(--blue-ink); }
+.work-rich > p, .work-rich > ul, .work-rich > ol, .work-rich > blockquote { max-width: calc((100% + var(--g)) * 6 / 7 - var(--g)); }
 .work-rich > * + * { margin-top: 1.4em; }
 .work-rich > :first-child { margin-top: 0; }
-.work-rich h2, .work-rich h3, .work-rich h4, .work-rich h5, .work-rich h6 { font-family: var(--f-jp); font-weight: 700; line-height: 1.55; color: var(--blue); letter-spacing: 0.01em; }
-.work-rich h2 { margin-top: 2.6em; padding-top: 20px; border-top: 1px solid var(--rule); font-size: clamp(21px, 2.1vw, 30px); }
-.work-rich h3 { margin-top: 2em; font-size: clamp(18px, 1.6vw, 22px); }
-.work-rich h4, .work-rich h5, .work-rich h6 { margin-top: 1.8em; font-size: 16px; }
-.work-rich > h2:first-child { padding-top: 0; border-top: 0; }
+.work-rich h2, .work-rich h3, .work-rich h4, .work-rich h5, .work-rich h6 { font-family: var(--f-mono); font-size: 12px; font-weight: 500; line-height: 1.6; letter-spacing: 0.02em; font-feature-settings: normal; text-transform: uppercase; color: var(--blue); overflow-wrap: anywhere; }
+.work-rich h2 { margin-top: clamp(48px, 6vw, 88px); padding-top: 20px; border-top: 1px solid var(--rule); }
+.work-rich h3 { margin-top: clamp(32px, 4vw, 56px); }
+.work-rich h4, .work-rich h5, .work-rich h6 { margin-top: clamp(32px, 4vw, 56px); opacity: 0.6; }
+.work-rich h2 + *, .work-rich h3 + *, .work-rich h4 + *, .work-rich h5 + *, .work-rich h6 + * { margin-top: 20px; }
 .work-rich a { color: var(--blue); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .work-rich a:hover { text-decoration-thickness: 2px; }
 .work-rich strong, .work-rich b { font-weight: 700; }
@@ -981,7 +985,7 @@ html.is-loading .loader { display: block; }
 .work-rich blockquote { margin: 0; padding: 4px 0 4px 20px; border-left: 2px solid var(--blue); }
 .work-rich figure { margin-block: 2.4em; }
 .work-rich img { width: 100%; height: auto; border: 1px solid var(--rule); background: var(--paper-2); }
-.work-rich figcaption { margin-top: 10px; font-size: 13px; line-height: 1.8; }
+.work-rich figcaption { margin-top: 12px; font-size: 13px; line-height: 1.9; }
 .work-rich hr { border: 0; border-top: 1px solid var(--rule); margin-block: 2.4em; }
 .work-rich code { font-family: var(--f-mono); font-size: 0.88em; }
 .work-rich pre { overflow-x: auto; padding: 16px 18px; background: var(--paper-2); font-size: 14px; line-height: 1.7; }
@@ -992,5 +996,6 @@ html.is-loading .loader { display: block; }
 .rt-embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 @media (max-width: 760px) {
   .work-rich { grid-column: 1 / -1; font-size: 15px; }
+  .work-rich > p, .work-rich > ul, .work-rich > ol, .work-rich > blockquote { max-width: none; }
   .work-rich table { display: block; overflow-x: auto; }
 }
