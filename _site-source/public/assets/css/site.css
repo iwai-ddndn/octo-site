@@ -202,7 +202,8 @@ html.js .ht.is-fallback img { opacity: 1; }
 .statement, .works, .services, .about { padding: clamp(96px, 13vw, 200px) var(--g); }
 .statement { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--g); row-gap: 40px; }
 .statement .label { grid-column: 1 / span 3; padding-top: 0.9em; }
-.statement-text { grid-column: 4 / span 9; font-size: clamp(26px, 3.7vw, 60px); line-height: 1.5; font-weight: 500; letter-spacing: 0.01em; color: var(--fg); }
+/* 大見出しは太字・2行固定（改行は data.mjs の \n。各行の中では折り返さない） */
+.statement-text { grid-column: 4 / span 9; font-size: clamp(32px, 4.6vw, 76px); line-height: 1.4; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; color: var(--fg); }
 /* 白ベタの矩形マーカー：出現時に左から刷られる。天地は和文の仮想ボディ＋約0.1em、左右は0.2em */
 .statement-text .hl { position: relative; z-index: 0; white-space: nowrap; margin-inline: 0.26em; }
 .statement-text .hl::before {
@@ -212,7 +213,8 @@ html.js .ht.is-fallback img { opacity: 1; }
 }
 .statement-text.is-in .hl::before { transform: none; }
 html:not(.js) .statement-text .hl::before { transform: none; }
-.statement-en { grid-column: 4 / span 5; max-width: 46ch; color: var(--blue); }
+/* 小さい段落は和文（Noto Sans JP）。サイズ・行間は他の和文小テキストに合わせる */
+.statement-en { grid-column: 4 / span 5; max-width: 34em; font-family: var(--f-jp); font-size: 14px; line-height: 1.9; font-weight: 500; color: var(--blue); }
 /* About（旧 Studio）：オレンジのベタ地＋白ドットの地紋。文字は墨色（data-theme='blue' の --fg） */
 .statement { overflow: hidden; }
 .statement > p { position: relative; z-index: 1; }
@@ -484,7 +486,7 @@ html.is-loading .loader { display: block; }
 
   .statement .label, .statement-text, .statement-en, .sec-head .label, .sec-title, .page-head .label, .page-title, .filters,
   .work-body > .label, .work-lead, .work-sec h2, .work-sec p { grid-column: 1 / -1; }
-  .statement-text { font-size: clamp(22px, 6.4vw, 30px); }
+  .statement-text { font-size: clamp(24px, 7.2vw, 36px); }
   .sec-head { row-gap: 20px; }
   .sec-head .link-more { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
   .sec-title { font-size: clamp(56px, 19vw, 120px); }
