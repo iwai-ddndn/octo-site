@@ -16,7 +16,7 @@ const works = allWorks.filter((w) => !w.locked);
 const featured = allWorks.filter((w) => w.featured);
 // TOPに並ぶ鍵付き作品だけがページを持つ（featured=false の鍵付き作品はどこにも出さない。公開ブロック条件と同じ範囲）
 const lockedWorks = featured.filter((w) => w.locked);
-const V = 'svc-stack-20261206'; // CSS/JSのキャッシュ更新用
+const V = 'studio-nostar-20261207'; // CSS/JSのキャッシュ更新用
 const DIMS = JSON.parse(readFileSync(new URL('./src/dims.json', import.meta.url)));
 
 const OUT = new URL('./public/', import.meta.url).pathname;
@@ -24,7 +24,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // CMS textareas are plain text: retain newlines without accepting markup.
 const plainText = (s) => esc(s).replace(/\r\n?|\n/g, '<br>');
 const pad = (n) => String(n).padStart(2, '0');
-// コピー用: 改行→<br>、[[語]]→網点マーカー
+// コピー用: 改行→<br>、[[語]]→マーカー（.hl）
 const txt = (s) => esc(s).replace(/\n/g, '<br>').replace(/\[\[(.+?)\]\]/g, '<span class="hl">$1</span>');
 const asset = (path) => ({ src: path, w: DIMS[path]?.[0], h: DIMS[path]?.[1], remote: false });
 
@@ -369,7 +369,6 @@ function home() {
       <span class="line">${split(copy.heroLine1)}</span>
       <span class="line">${split(copy.heroLine2)}</span>
     </p>
-    <p class="hero-jp reveal">${txt(copy.heroLead)}</p>
     <ol class="hero-svc mono">
       ${services.map((s) => `<li><a href="#svc-${s.key}"><span>${s.no}</span>${s.title}</a></li>`).join('')}
     </ol>
@@ -384,8 +383,9 @@ function home() {
   ${Array.from({ length: 2 }, () => services.map((s) => `<span>${s.title}</span>${STAR}`).join('')).join('')}
 </div></div>
 
-<section class="statement" data-theme="paper">
-  <p class="label mono">( Studio )</p>
+<section class="statement" data-theme="blue">
+  <canvas class="st-dots" aria-hidden="true"></canvas>
+  <p class="label mono">( About )</p>
   <p class="statement-text reveal-lines">${txt(copy.statement)}</p>
   <p class="statement-en mono reveal">${txt(copy.statementEn)}</p>
 </section>

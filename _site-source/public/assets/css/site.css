@@ -202,16 +202,23 @@ html.js .ht.is-fallback img { opacity: 1; }
 .statement, .works, .services, .about { padding: clamp(96px, 13vw, 200px) var(--g); }
 .statement { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--g); row-gap: 40px; }
 .statement .label { grid-column: 1 / span 3; padding-top: 0.9em; }
-.statement-text { grid-column: 4 / span 9; font-size: clamp(26px, 3.7vw, 60px); line-height: 1.5; font-weight: 500; letter-spacing: 0.01em; color: var(--blue); }
-.statement-text .hl { position: relative; z-index: 0; white-space: nowrap; }
-/* 網点の蛍光マーカー：出現時に左から刷られる */
+.statement-text { grid-column: 4 / span 9; font-size: clamp(26px, 3.7vw, 60px); line-height: 1.5; font-weight: 500; letter-spacing: 0.01em; color: var(--fg); }
+/* 白ベタの矩形マーカー：出現時に左から刷られる。天地は和文の仮想ボディ＋約0.1em、左右は0.2em */
+.statement-text .hl { position: relative; z-index: 0; white-space: nowrap; margin-inline: 0.26em; }
 .statement-text .hl::before {
-  content: ''; position: absolute; z-index: -1; left: -0.08em; right: -0.08em; top: 0.52em; bottom: 0.02em;
-  background: radial-gradient(circle at center, #ffb000 0 42%, transparent 46%) 0 0 / 7px 7px;
+  content: ''; position: absolute; z-index: -1; left: -0.2em; right: -0.2em; top: 0.18em; bottom: 0.07em;
+  background: #fff;
   transform: scaleX(0); transform-origin: left; transition: transform 1.2s var(--ease) 0.5s;
 }
 .statement-text.is-in .hl::before { transform: none; }
+html:not(.js) .statement-text .hl::before { transform: none; }
 .statement-en { grid-column: 4 / span 5; max-width: 46ch; color: var(--blue); }
+/* About（旧 Studio）：オレンジのベタ地＋白ドットの地紋。文字は墨色（data-theme='blue' の --fg） */
+.statement { overflow: hidden; }
+.statement > p { position: relative; z-index: 1; }
+.st-dots { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; opacity: 0.28; }
+/* JS が描くまで（または JS 無効時）は中間径の均一ドットで代替。間隔 15.6px＝12px×1.30 */
+.statement:not(.has-dots) .st-dots { background: radial-gradient(circle at center, #fff 0 2.6px, transparent 3.1px) 0 0 / 15.6px 15.6px; }
 
 .sec-head { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--g); align-items: end; margin-bottom: clamp(48px, 7vw, 112px); }
 .sec-head .label { grid-column: 1 / span 3; align-self: start; margin-bottom: clamp(16px, 2vw, 28px); }
@@ -534,7 +541,8 @@ html.is-loading .loader { display: block; }
 /* Approved orange palette: readable small type and dark ink on orange panels. */
 :root { --white: #211c18; }
 [data-theme='blue'] { --rule: rgba(33,28,24,.3); }
-.hd-tag,.hd-nav,.hd-contact,.hd-menu,.hero-idx,.hero-readout,.hero-jp,.hero-svc,.hero-cue,.statement-en { color: var(--blue-ink); }
+.hd-tag,.hd-nav,.hd-contact,.hd-menu,.hero-idx,.hero-readout,.hero-jp,.hero-svc,.hero-cue { color: var(--blue-ink); }
+.statement-en { color: var(--fg); }
 .hd[data-theme='blue'],.hd[data-theme='blue'] * { color: #211c18; }
 .contact,.menu { color:#211c18; }
 
