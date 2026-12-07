@@ -10,13 +10,12 @@ export const site = {
   formEndpoint: 'https://formsubmit.co/ajax/15d40c22b55c094ee042d50d16a74b02',
 };
 
-// サイトのコピー。改行は \n、[[ ]] で囲んだ語は網点マーカーで強調される。
+// サイトのコピー。改行は \n、[[ ]] で囲んだ語は白ベタの矩形マーカーで強調される。
 // CMS（microCMS の site API）に同じキーがあれば、そちらが優先される。
 export const copy = {
-  heroLine1: 'Design and AI,',
-  heroLine2: 'all the way.',
-  heroLead: 'デザインも、AIも、最後まで。\nマルチな領域を横断するデザインスタジオ、octoです。',
-  statement: 'Web、UI/UX、グラフィック、AI。\nどの領域も、[[最初の相談]]から\n[[最後の仕上げ]]まで、ひとつの窓口で。',
+  heroLine1: 'Design',
+  heroLine2: 'with AI.',
+  statement: 'デザインとAI活用を\n[[高品質]]で提供します。\nラフな相談から\n[[ローンチまで]]お任せください。',
   statementEn: 'octo is a multi-disciplinary design studio by Soichiro Iwai. Web, UI/UX, graphic and AI — from the first rough idea to the final file, all the way through.',
   worksLead: 'Scroll sideways — select to open', // 横スクロール表示（WebGL が使えないとき）
   worksLead3d: 'Hover — open / Drag — flow / Click — detail', // 3D 表示

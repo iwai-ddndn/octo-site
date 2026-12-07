@@ -172,6 +172,43 @@ document.addEventListener('click', (e) => {
 });
 addEventListener('pageshow', (e) => { if (e.persisted) wipe.clear(); });
 
+/* ------------------------------------------------------------------ about: 白ドットの地紋 */
+// オレンジ地の裏に敷く静止の網点。正方格子で、左上→右下へ径が太くなる。
+// 基準スケール: 間隔 12px × 1.30、径 2.2–8.3px × 1.00。濃さ 28% は CSS（.st-dots の opacity）。
+{
+  const cv = $('.st-dots');
+  const ctx = cv?.getContext('2d');
+  if (ctx) {
+    const PITCH = 12 * 1.3, D_MIN = 2.2 * 1.0, D_MAX = 8.3 * 1.0;
+    const host = cv.parentElement;
+    let pw = 0, ph = 0;
+    const draw = () => {
+      const w = host.clientWidth, h = host.clientHeight;
+      if (!w || !h || (w === pw && h === ph)) return;
+      pw = w; ph = h;
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      for (let y = PITCH / 2; y < h + PITCH; y += PITCH) {
+        for (let x = PITCH / 2; x < w + PITCH; x += PITCH) {
+          const t = clamp((x / w + y / h) / 2, 0, 1);
+          const r = lerp(D_MIN, D_MAX, t) / 2;
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
+      host.classList.add('has-dots');
+    };
+    draw();
+    if ('ResizeObserver' in window) new ResizeObserver(draw).observe(host);
+    else addEventListener('resize', draw);
+  }
+}
+
 /* ------------------------------------------------------------------ text reveal */
 $$('.reveal-lines').forEach((el) => {
   el.innerHTML = el.innerHTML
@@ -479,7 +516,7 @@ if (svc3d.length && shared) {
   const lio = new IntersectionObserver((es) => {
     if (!es.some((e) => e.isIntersecting)) return;
     lio.disconnect();
-    import('./svc3d.js?v=svc-stack-20261206').then((m) => m.init(svc3d)).catch((e) => {
+    import('./svc3d.js?v=studio-nostar-20261207').then((m) => m.init(svc3d)).catch((e) => {
       console.warn('[svc3d] fallback to images', e);
       svc3d.forEach((el) => el.classList.add('is-fallback'));
     });
