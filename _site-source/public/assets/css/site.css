@@ -215,6 +215,9 @@ html.js .ht.is-fallback img { opacity: 1; }
 html:not(.js) .statement-text .hl::before { transform: none; }
 /* 小さい段落は和文（Noto Sans JP）。サイズ・行間は他の和文小テキストに合わせる */
 .statement-en { grid-column: 4 / span 5; max-width: 34em; font-family: var(--f-jp); font-size: 14px; line-height: 1.9; font-weight: 500; color: var(--blue); }
+/* 1行＝1ブロック（改行は data.mjs の \n）。幅が足りず折り返すときは行長を均し、文末（.nb）は割らない＝「す。」だけの孤立行を作らない */
+.statement-en .st-line { display: block; text-wrap: balance; }
+.statement-en .nb { white-space: nowrap; }
 /* About（旧 Studio）：オレンジのベタ地＋白ドットの地紋。文字は墨色（data-theme='blue' の --fg） */
 .statement { overflow: hidden; }
 .statement > p { position: relative; z-index: 1; }

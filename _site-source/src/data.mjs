@@ -19,7 +19,8 @@ export const copy = {
   // 改行はこの2行に固定（\n → <br>）
   statement: 'デジタルとAIが得意な\nデザインスタジオです。',
   // About の小さい段落（キー名は CMS との互換のため statementEn のまま。中身は和文）
-  statementEn: 'Web, UI/UX, Graphic, AI。どの領域でもラフな相談からローンチまで対応します。',
+  // 「AI。」の後で改行して2行構成（\n → 行ブロック。各行の文末が孤立しないようビルド側で束ねる）
+  statementEn: 'Web, UI/UX, Graphic, AI。\nどの領域でもラフな相談からローンチまで対応します。',
   worksLead: 'Scroll sideways — select to open', // 横スクロール表示（WebGL が使えないとき）
   worksLead3d: 'Hover — open / Drag — flow / Click — detail', // 3D 表示
   ctaLine1: 'Start rough,',
