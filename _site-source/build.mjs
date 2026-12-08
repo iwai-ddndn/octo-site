@@ -24,6 +24,15 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // CMS textareas are plain text: retain newlines without accepting markup.
 const plainText = (s) => esc(s).replace(/\r\n?|\n/g, '<br>');
 const pad = (n) => String(n).padStart(2, '0');
+// Notion 本文を見出し1で区切ったもの（w.bodySections。content.mjs でサニタイズ済み）→ sections 方式と同じ .work-sec。
+// 見出しの書式（番号＋テキスト）は sections 方式と揃える。最初の見出し1より前の本文（intro）は番号なしでセクションの前に置く
+const bodySectionsHtml = (s) => [
+  s.intro ? `<div class="work-rich">${s.intro}</div>` : '',
+  ...s.sections.map((x, k) => `<section class="work-sec">
+      <h2 class="mono"><span>${pad(k + 1)}</span><span>${plainText(x.h)}</span></h2>
+      ${x.html}
+    </section>`),
+].filter(Boolean).join('\n    ');
 // コピー用: 改行→<br>、[[語]]→マーカー（.hl）
 const txt = (s) => esc(s).replace(/\n/g, '<br>').replace(/\[\[(.+?)\]\]/g, '<span class="hl">$1</span>');
 // 小さい段落用: \n ごとに1行のブロック（.st-line）にし、各行の末尾 6 文字を折り返し禁止（.nb）で束ねる。
@@ -281,10 +290,10 @@ function lockedDetail(w, base) {
   const img = (g, alt, cls) => `<figure class="lk-fig ${cls}"><img src="${esc(imgSrc(g, base))}" alt="${esc(alt)}"${g.w ? ` width="${g.w}" height="${g.h}"` : ''} loading="lazy" decoding="async"></figure>`;
   const meta = categories[w.category] ? `<dl class="work-meta lk-meta mono"><div><dt>Service</dt><dd>${esc(categories[w.category])}</dd></div></dl>` : '';
   const cover = w.cover ? img(w.cover, `${w.title} cover`, 'lk-cover') : '';
-  const text = w.lead || w.body || w.sections.length ? `<div class="work-body">
+  const text = w.lead || w.body || w.bodySections || w.sections.length ? `<div class="work-body">
     ${w.lead ? `<p class="label mono">( Overview )</p>
     <p class="work-lead">${plainText(w.lead)}</p>` : ''}
-    ${w.body ? `<div class="work-rich">${w.body}</div>` : w.sections
+    ${w.bodySections ? bodySectionsHtml(w.bodySections) : w.body ? `<div class="work-rich">${w.body}</div>` : w.sections
       .map((s, k) => `<section class="work-sec">
       ${s.h ? `<h2 class="mono"><span>${pad(k + 1)}</span><span>${plainText(s.h)}</span></h2>` : ''}
       ${s.p ? `<p>${plainText(s.p)}</p>` : ''}
@@ -532,10 +541,10 @@ function workPage(w, i) {
     </dl>
   </header>
   ${media(w.cover, `${w.title} cover`, { base, cls: 'work-cover', eager: true, fx: 'soft' })}
-  ${w.lead || w.body || w.sections.length ? `<div class="work-body">
+  ${w.lead || w.body || w.bodySections || w.sections.length ? `<div class="work-body">
     ${w.lead ? `<p class="label mono">( Overview )</p>
     <p class="work-lead reveal-lines">${plainText(w.lead)}</p>` : ''}
-    ${w.body ? `<div class="work-rich">${w.body}</div>` : w.sections
+    ${w.bodySections ? bodySectionsHtml(w.bodySections) : w.body ? `<div class="work-rich">${w.body}</div>` : w.sections
       .map((s, k) => `<section class="work-sec">
       ${s.h ? `<h2 class="mono"><span>${pad(k + 1)}</span><span>${plainText(s.h)}</span></h2>` : ''}
       ${s.p ? `<p class="reveal">${plainText(s.p)}</p>` : ''}

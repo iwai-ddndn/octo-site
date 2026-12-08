@@ -6,7 +6,7 @@
 // ①は source（live / mock）に閉じ込めてあり、API の形が変わったときに直すのはここだけ。
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { renderBlocks, plainOf, NO_DESCEND } from './notion-blocks.mjs';
+import { renderBlocks, renderSections, plainOf, NO_DESCEND } from './notion-blocks.mjs';
 import { createImageStore, sharpProcessor, fixtureProcessor, mapLimit, NOTION_FILE_URL } from './notion-images.mjs';
 
 export const NOTION_VERSION = '2026-03-11';
@@ -267,7 +267,7 @@ export async function buildRecords({ pages, children, store, limit = DEFAULT_TOP
     // TOP の上限から外れた鍵付き作品はサイトのどこにも出ない（build.mjs の仕様）。画像を公開サーバーに置かないよう、中身ごと取り込まない
     if (r.locked && !r.featured) {
       warn(`[notion] 鍵付き作品「${r.title}」は TOP の表示上限（${limit}件）の外のため、どこにも表示されません`);
-      records.push({ ...base, cover: null, gallery: [], body: '' });
+      records.push({ ...base, cover: null, gallery: [], body: '', bodySections: null });
       continue;
     }
     const take = async (url, where) => {
@@ -290,10 +290,13 @@ export async function buildRecords({ pages, children, store, limit = DEFAULT_TOP
     const images = new Map(figs.map((b, i) => [b.id, done[i]]).filter(([, v]) => v));
     const notes = new Map();
     const body = renderBlocks(tree, { images, imageBase: '../../', warn: (type) => notes.set(type, (notes.get(type) || 0) + 1) });
+    // 見出し1があれば、同じブロックを見出し1ごとのセクションにも組む（詳細ページは .work-sec で出す）。無ければ null で、body をそのまま使う。
+    // 中身は body と同じブロックなので、警告は body の側だけで数える
+    const bodySections = renderSections(tree, { images, imageBase: '../../' });
     // 鍵付き作品の本文はエンコードされて出力されるので、出力後の検査（build.mjs）では見えない。ここで確かめる
-    if (NOTION_FILE_URL.test(body)) throw new Error(`[notion] 「${r.title}」の本文に Notion の一時ファイル URL が含まれています（1時間で失効するため公開できません）`);
+    if (NOTION_FILE_URL.test(body) || (bodySections && NOTION_FILE_URL.test(JSON.stringify(bodySections)))) throw new Error(`[notion] 「${r.title}」の本文に Notion の一時ファイル URL が含まれています（1時間で失効するため公開できません）`);
     if (notes.size) warn(`[notion] 「${r.title}」: そのまま再現できないブロックがあります（${[...notes].map(([t, n]) => `${t}×${n}`).join(', ')}）`);
-    records.push({ ...base, cover, gallery, body });
+    records.push({ ...base, cover, gallery, body, bodySections });
   }
   return records;
 }

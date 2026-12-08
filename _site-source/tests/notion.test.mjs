@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { renderBlocks } from '../src/notion-blocks.mjs';
+import { renderBlocks, renderSections } from '../src/notion-blocks.mjs';
 import { richText } from '../src/rich-text.mjs';
 import { createImageStore, fixtureProcessor, sharpProcessor, download, NOTION_FILE_URL } from '../src/notion-images.mjs';
 import {
@@ -156,6 +156,77 @@ test('blocks: hostile text stays inert after the shared sanitizer', () => {
   assert.doesNotMatch(html, /<script|<img|<iframe|href="javascript:/i);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.match(html, /<p>bad<\/p>/);
+});
+
+// ---------- 本文のセクション化（見出し1で区切る） ----------
+const h1 = (s, children = []) => blk('heading_1', { rich_text: [t(s)] }, children);
+
+test('sections: two heading_1 blocks become two sections in order, each with the blocks under it', () => {
+  const s = renderSections([h1('Concept'), para('a'), para('b'), h1('Design'), para('c')]);
+  assert.deepEqual(s, {
+    intro: '',
+    sections: [{ heading: 'Concept', html: '<p>a</p><p>b</p>' }, { heading: 'Design', html: '<p>c</p>' }],
+  });
+});
+
+test('sections: blocks before the first heading_1 become the intro', () => {
+  const s = renderSections([para('lead 1'), bul('x'), h1('Concept'), para('a')]);
+  assert.equal(s.intro, '<p>lead 1</p><ul><li>x</li></ul>');
+  assert.deepEqual(s.sections, [{ heading: 'Concept', html: '<p>a</p>' }]);
+});
+
+test('sections: no heading_1 means no sections (the flat body is used as before)', () => {
+  const blocks = [para('a'), blk('heading_2', { rich_text: [t('Sub')] }), para('b')];
+  assert.equal(renderSections(blocks), null);
+  assert.equal(renderSections([]), null);
+  assert.equal(renderSections(undefined), null);
+  // 中身が空の見出し1は区切りにならない
+  assert.equal(renderSections([blk('heading_1', { rich_text: [] }), para('a')]), null);
+  assert.equal(renderBlocks(blocks), '<p>a</p><h3>Sub</h3><p>b</p>');
+});
+
+test('sections: split by block, not by HTML; images, lists and sub-headings stay inside their section', () => {
+  const img = blk('image', { type: 'file', file: { url: 'https://example.test/a.png' }, caption: [t('Cap')] });
+  const images = new Map([[img.id, { url: 'assets/works/cms/x.webp', width: 10, height: 20 }]]);
+  const toggled = h1('Toggle heading', [para('inside')]);
+  const s = renderSections([
+    h1('Process'), bul('one'), bul('two'), img, blk('heading_2', { rich_text: [t('Detail')] }), num('n'),
+    toggled,
+  ], { images, imageBase: '../../' });
+  assert.equal(s.sections.length, 2);
+  assert.equal(s.sections[0].html,
+    '<ul><li>one</li><li>two</li></ul><figure><img src="../../assets/works/cms/x.webp" alt="Cap" width="10" height="20"><figcaption>Cap</figcaption></figure><h3>Detail</h3><ol><li>n</li></ol>');
+  // トグル見出し（見出し1に子がある）は子がそのセクションの本文になる
+  assert.deepEqual(s.sections[1], { heading: 'Toggle heading', html: '<p>inside</p>' });
+  // 見出しそのもの（h2）は本文に入らない（.work-sec の左カラムに番号つきで出る）
+  assert.ok(s.sections.every((x) => !x.html.includes('<h2>')));
+});
+
+test('sections: a heading_1 inside a toggle / callout / column is rendered as h3, not as a section heading', () => {
+  const s = renderSections([
+    h1('Concept'), para('a'),
+    blk('toggle', { rich_text: [t('More')] }, [h1('Inner toggle'), para('t')]),
+    blk('callout', { rich_text: [] }, [h1('Inner callout')]),
+    blk('column_list', {}, [blk('column', {}, [h1('Inner column')])]),
+    h1('Design', [h1('Inner toggle heading')]), para('d'),
+  ]);
+  // 区切りになるのはトップレベルの見出し1だけ
+  assert.deepEqual(s.sections.map((x) => x.heading), ['Concept', 'Design']);
+  assert.equal(s.sections[0].html, '<p>a</p><p>More</p><h3>Inner toggle</h3><p>t</p><h3>Inner callout</h3><h3>Inner column</h3>');
+  assert.equal(s.sections[1].html, '<h3>Inner toggle heading</h3><p>d</p>');
+  assert.ok(s.sections.every((x) => !x.html.includes('<h2>')));
+  // セクション化しないフラットな本文では従来どおり h2
+  assert.equal(renderBlocks([blk('toggle', { rich_text: [] }, [h1('X')])]), '<h2>X</h2>');
+});
+
+test('sections: a heading_1 with nothing under it makes no section and takes no number', () => {
+  // 見出し1 → 見出し1 → 段落：出力は2つ目の見出しのセクション1つだけ（番号は 01）
+  const s = renderSections([h1('Empty'), h1('Concept'), para('a')]);
+  assert.deepEqual(s, { intro: '', sections: [{ heading: 'Concept', html: '<p>a</p>' }] });
+  // 本文の終わりにある見出しだけのセクションも出さない
+  assert.deepEqual(renderSections([h1('A'), para('a'), h1('Tail')]).sections.map((x) => x.heading), ['A']);
+  // 本文のあるセクションが1つも無ければセクション化しない
+  assert.equal(renderSections([para('lead'), h1('Only')]), null);
 });
 
 // ---------- 行の選別・並び・カテゴリ ----------
@@ -313,6 +384,12 @@ test('records: the fixture becomes microCMS-shaped records in order, with import
   assert.match(alpha.body, /<figure><img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Hero caption" width="1000" height="600"><figcaption>Hero caption<\/figcaption><\/figure>/);
   assert.ok(alpha.body.includes('<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>'));
   assert.ok(alpha.body.endsWith('<p>Toggle title</p><p>Inside toggle</p>'));
+  // 見出し1がある作品は、同じ本文をセクションにも組んで渡す（無い作品は null）
+  assert.equal(alpha.bodySections.intro, '');
+  assert.deepEqual(alpha.bodySections.sections.map((s) => s.heading), ['Overview']);
+  assert.equal(alpha.bodySections.sections[0].html, alpha.body.replace('<h2>Overview</h2>', ''));
+  assert.equal(beta.bodySections, null);
+  assert.equal(records[2].bodySections, null);
 
   // 下書き・ゴミ箱の行、子ページの中身、元の（失効する）URL はどこにも入らない
   assert.doesNotMatch(JSON.stringify(records), /DRAFT_ONLY_TEXT|Draft Work|Trashed|CHILD_PAGE|spec\.pdf|files\.example\.test|javascript:/);
@@ -617,8 +694,10 @@ test('build: a Notion mock builds the whole site from published rows with self-h
   assert.ok(slot, 'TOP slot carries the cover and the phone screen');
   assert.equal(slot[1], wide[1]);
 
-  // 本文はブロックから組んだ HTML が既存のサニタイズを通って出る
-  assert.match(alpha, /<div class="work-rich"><h2>Overview<\/h2><p><strong>ALPHA_BODY_TEXT<\/strong> &amp; &lt;script&gt;alert\(1\)&lt;\/script&gt; <a href="https:\/\/example\.com\/\?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">site<\/a>bad<\/p>/);
+  // 本文はブロックから組んだ HTML が既存のサニタイズを通って出る。見出し1がある作品は専用ページと同じ .work-sec（番号つき見出し＋本文）
+  assert.doesNotMatch(alpha, /class="work-rich"/);
+  assert.equal((alpha.match(/<section class="work-sec">/g) || []).length, 1);
+  assert.match(alpha, /<section class="work-sec">\s*<h2 class="mono"><span>01<\/span><span>Overview<\/span><\/h2>\s*<p><strong>ALPHA_BODY_TEXT<\/strong> &amp; &lt;script&gt;alert\(1\)&lt;\/script&gt; <a href="https:\/\/example\.com\/\?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">site<\/a>bad<\/p>/);
   assert.match(alpha, /<ul><li>Item one<ol><li>Nested step<\/li><\/ol><\/li><li>Item two<\/li><\/ul>/);
   assert.match(alpha, /<figure><img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Hero caption" width="1000" height="600" loading="lazy" decoding="async"><figcaption>Hero caption<\/figcaption><\/figure>/);
   assert.match(alpha, /class="rt-embed"><iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/abcdefghijk"/);
@@ -634,6 +713,9 @@ test('build: a Notion mock builds the whole site from published rows with self-h
   assert.match(detail, /UI\/UX Design/);
   assert.match(detail, /class="lk-fig lk-cover"><img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Secret Case cover" width="1200" height="900"/);
   assert.match(detail, /SECRET_NOTION_BODY/);
+  // 見出し1の無い本文は従来どおりフラットな .work-rich
+  assert.match(detail, /<div class="work-rich"><p>[^<]*SECRET_NOTION_BODY/);
+  assert.doesNotMatch(detail, /class="work-sec"/);
   assert.match(detail, /<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="" width="640" height="480"/);
   const secretAssets = assetNames(detail);
   assert.equal(new Set(secretAssets).size, 2);
@@ -644,6 +726,29 @@ test('build: a Notion mock builds the whole site from published rows with self-h
   assert.deepEqual(r.assets, [...referenced].sort());
   assert.equal(r.assets.length, 6);
   assert.ok(r.assets.every((name) => /^[0-9a-f]{32}\.svg$/.test(name)));
+});
+
+test('build: a locked work with heading_1 shows the same .work-sec structure after unlocking (intro first, numbered sections)', () => {
+  // fixture は書き換えず、複製した方の鍵付き作品の本文にだけ見出し1を足す
+  const dir = mkdtempSync(join(tmpdir(), 'octo-notion-mock-'));
+  try {
+    cpSync(fixture, dir, { recursive: true });
+    const f = join(dir, `blocks/${SECRET}.json`);
+    const data = JSON.parse(readFileSync(f, 'utf8'));
+    const [intro, image] = data.results;
+    const head = (id, s) => ({ object: 'block', id, type: 'heading_1', has_children: false, in_trash: false, heading_1: { rich_text: [t(s)], is_toggleable: false } });
+    const p = (id, s) => ({ object: 'block', id, type: 'paragraph', has_children: false, in_trash: false, paragraph: { rich_text: [t(s)] } });
+    data.results = [intro, head('b0000000-0000-4000-8000-000000000011', 'Problem'), image, head('b0000000-0000-4000-8000-000000000012', 'Result'), p('b0000000-0000-4000-8000-000000000013', 'SECRET_RESULT')];
+    writeFileSync(f, JSON.stringify(data));
+    const r = build({ NOTION_MOCK: dir });
+    assert.equal(r.status, 0, r.stderr);
+    const locked = r.read('works/secret-case/index.html');
+    assert.doesNotMatch(locked, /SECRET_NOTION_BODY|SECRET_RESULT|Problem|works\/cms\//);
+    const detail = decodeLocked(locked.match(/data-salt="secret-case" data-lock="([^"]+)"/)[1], PASSWORD, 'secret-case');
+    assert.match(detail, /<div class="work-rich"><p>SECRET_NOTION_BODY<\/p><\/div>\s*<section class="work-sec">\s*<h2 class="mono"><span>01<\/span><span>Problem<\/span><\/h2>\s*<figure><img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg"[^>]*><\/figure>\s*<\/section>\s*<section class="work-sec">\s*<h2 class="mono"><span>02<\/span><span>Result<\/span><\/h2>\s*<p>SECRET_RESULT<\/p>\s*<\/section>/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('build: WORKS_TOP_LIMIT caps the TOP; a locked work beyond it leaves no page and no files', () => {

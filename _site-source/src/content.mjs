@@ -28,6 +28,13 @@ function cmsImage(img) {
 }
 
 const first = (v) => (Array.isArray(v) ? v[0] : v);
+// Notion 本文を見出し1で区切ったもの（任意。notion.mjs が bodySections として渡す。他の経路には無い）。
+// 各部分を body と同じサニタイズに通す。null なら「セクション化されていない」＝詳細は body（.work-rich）か sections で出す
+function richSections(s) {
+  if (!s || typeof s !== 'object' || !Array.isArray(s.sections)) return null;
+  const sections = s.sections.map((x) => ({ h: plain(x?.heading), html: richText(x?.html) })).filter((x) => x.h);
+  return sections.length ? { intro: richText(s.intro), sections } : null;
+}
 // Optional plain-text fields may be absent or contain only whitespace.
 const plain = (v) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '';
 
@@ -39,6 +46,7 @@ function normalizeLocal(w) {
     featured: w.featured !== false,
     locked: w.locked === true,
     body: richText(w.body),
+    bodySections: null,
     lead: w.lead || '',
     sections: w.sections || [],
   };
@@ -63,6 +71,8 @@ function normalizeCms(c) {
     sections: (c.sections || []).filter(Boolean).map((s) => ({ h: plain(s.heading ?? s.h), p: plain(s.body ?? s.p) })).filter((s) => s.h || s.p),
     // リッチエディタ（任意）。サニタイズ済みHTMLで、詳細では sections より優先して表示する
     body: richText(c.body),
+    // Notion 本文のセクション化（任意）。あれば詳細では body より優先し、.work-sec で表示する
+    bodySections: richSections(c.bodySections),
     // 鍵付き作品（任意）。TOPに並び、パスワード付きの専用ページを持つ。Works一覧・Next project には出さない
     locked: c.locked === true,
   };

@@ -14,6 +14,7 @@ export function unienterDetail(work) {
     gallery: [],
     // 編集済みの本文（sections）を優先し、CMSの body で置き換わらないようにする
     body: '',
+    bodySections: null,
   };
 }
 export const unienterMedia = `
