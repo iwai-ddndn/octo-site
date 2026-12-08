@@ -295,8 +295,12 @@ test('Notion body keeps YouTube responsive and drops unsafe markup',()=>{
   const r=build([{...works[1],body}],200,{required:['studio-holiday']});
   assert.equal(r.status,0,r.stderr);
   const html=r.details[1];
-  assert.match(html,/class="work-rich"/);
-  assert.match(html,/<h2>DUMMY heading<\/h2>/);
+  // 見出し1を含む本文はセクション化され、.work-sec（番号付き mono 見出し＋本文）で出る。
+  // 見出し1が先頭なので intro は無く、.work-rich も出ない
+  assert.doesNotMatch(html,/class="work-rich"/);
+  assert.equal((html.match(/<section class="work-sec">/g)||[]).length,1);
+  assert.match(html,/<section class="work-sec">\s*<h2 class="mono"><span>01<\/span><span>DUMMY heading<\/span><\/h2>/);
+  assert.doesNotMatch(html,/<h2>DUMMY heading<\/h2>/);
   assert.match(html,/class="rt-embed"><iframe src="https:\/\/www.youtube-nocookie.com\/embed\/abcdefghijk"/);
   assert.match(html,/bad link/);
   // YouTube 以外の埋め込みは iframe にならない（ただのリンクになる）
