@@ -54,6 +54,32 @@ export function renderBlocks(blocks, { images = new Map(), imageBase = '../../',
   return render(blocks || [], ctx);
 }
 
+// 本文を見出し1（heading_1 → サイトの h2）でセクションに分ける。分割はブロック単位（HTML 文字列を後から切らない）。
+// 戻り値: { intro, sections: [{ heading, html }] }。intro は最初の見出し1より前の本文、heading は見出しのテキスト（プレーン）、
+// html は見出しの下の本文（トグル見出しの中身を含む）。テキストのある見出し1が1つも無ければ null（呼び出し側はフラットな renderBlocks を使う）。
+// 中身が空の見出し1は区切りにせず、前の部分に続けて扱う。
+// 区切りになるのはトップレベルの見出し1だけ。コンテナ（トグル・コールアウト・カラム等やトグル見出し）の内側の見出し1は
+// .work-sec h2（左カラム）にセクション見出しとして見えないよう、見出し2相当（h3）で出す。
+// 本文が空のセクション（見出しの直後にまた見出し1が来る／本文が終わる）は出さない。番号は build.mjs が並び順で振るので後ろが繰り上がる。
+// 本文のあるセクションが1つも残らなければ null（フラットな本文に戻す）
+export function renderSections(blocks, { images = new Map(), imageBase = '../../', warn = () => {} } = {}) {
+  // テキストのあるトップレベルの見出し1は区切りとして取り除かれ、render() には来ない。render() に来る見出し1は
+  // コンテナの内側か、テキストの無いもの（何も出ない）だけなので、ここでは見出し1をすべて h3 で出せばよい
+  const ctx = { images, imageBase, warn, demoteH1: true };
+  const list = blocks || [];
+  const headingOf = (b) => (b?.type === 'heading_1' ? plainOf(b.heading_1?.rich_text).trim() : '');
+  if (!list.some(headingOf)) return null;
+  const intro = [];
+  const parts = [];
+  for (const b of list) {
+    const heading = headingOf(b);
+    if (heading) parts.push({ heading, blocks: [...(b.children || [])] });
+    else (parts.length ? parts[parts.length - 1].blocks : intro).push(b);
+  }
+  const sections = parts.map((p) => ({ heading: p.heading, html: render(p.blocks, ctx) })).filter((x) => x.html.trim());
+  return sections.length ? { intro: render(intro, ctx), sections } : null;
+}
+
 function render(blocks, ctx) {
   let out = '';
   for (let i = 0; i < blocks.length; i++) {
@@ -92,7 +118,9 @@ function block(b, ctx) {
   }
   if (HEADING[type]) {
     const html = inline(d.rich_text, { breaks: false });
-    return (html ? `<${HEADING[type]}>${html}</${HEADING[type]}>` : '') + kids();
+    // セクション化した本文では、render() に来る見出し1はコンテナの内側のもの → 見出し2相当にする（renderSections 参照）
+    const tag = type === 'heading_1' && ctx.demoteH1 ? HEADING.heading_2 : HEADING[type];
+    return (html ? `<${tag}>${html}</${tag}>` : '') + kids();
   }
   if (type === 'quote') {
     const html = inline(d.rich_text);

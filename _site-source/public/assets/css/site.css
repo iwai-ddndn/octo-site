@@ -999,6 +999,41 @@ html.is-loading .loader { display: block; }
 .work-rich th { font-weight: 700; color: var(--blue); }
 .rt-embed { position: relative; width: 100%; aspect-ratio: 16 / 9; margin-block: 2.4em; background: #171717; }
 .rt-embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* ---------- work detail: Notion 本文のセクション（見出し1で区切った .work-sec） ----------
+   見出し（h2）は sections 方式と同じ左カラム。それ以外のブロックは本文カラム（.work-sec p と同じ 4 / span 6）に縦に並べ、
+   間隔と書式は .work-rich に揃える。UniEnter の .work-sec は h2＋p の2要素だけなので、ここの指定（3つ目以降・p 以外）は効かない */
+.work-sec > :is(figure, ul, ol, blockquote, pre, table, h3, h4, h5, hr, .rt-embed) { grid-column: 4 / span 6; }
+.work-sec > :is(ul, ol, blockquote) { font-size: 16px; line-height: 2.1; }
+.work-sec > * { margin-block: 0; }
+.work-sec > * + * + * { margin-top: 1.4em; }
+.work-sec > * + * + :is(figure, hr, .rt-embed), .work-sec > :is(figure, hr, .rt-embed) + * { margin-top: 2.4em; }
+.work-sec > :is(h3, h4, h5) { font-family: var(--f-mono); font-size: 12px; font-weight: 500; line-height: 1.6; letter-spacing: 0.02em; font-feature-settings: normal; text-transform: uppercase; color: var(--blue); overflow-wrap: anywhere; }
+.work-sec > * + * + :is(h3, h4, h5) { margin-top: clamp(32px, 4vw, 56px); }
+.work-sec > :is(h4, h5) { opacity: 0.6; }
+.work-sec > :is(h3, h4, h5) + * { margin-top: 20px; }
+.work-sec a { color: var(--blue); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.work-sec a:hover { text-decoration-thickness: 2px; }
+.work-sec strong, .work-sec b { font-weight: 700; }
+.work-sec ul, .work-sec ol { padding-left: 1.4em; }
+.work-sec ul { list-style: disc; }
+.work-sec ol { list-style: decimal; }
+.work-sec li + li { margin-top: 0.3em; }
+.work-sec li::marker { color: var(--blue); }
+.work-sec blockquote { margin-inline: 0; padding: 4px 0 4px 20px; border-left: 2px solid var(--blue); }
+.work-sec img { width: 100%; height: auto; border: 1px solid var(--rule); background: var(--paper-2); }
+.work-sec figcaption { margin-top: 12px; font-size: 13px; line-height: 1.9; }
+.work-sec hr { width: 100%; border: 0; border-top: 1px solid var(--rule); }
+.work-sec code { font-family: var(--f-mono); font-size: 0.88em; }
+.work-sec pre { overflow-x: auto; padding: 16px 18px; background: var(--paper-2); font-size: 14px; line-height: 1.7; }
+.work-sec table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.7; }
+.work-sec th, .work-sec td { padding: 10px 12px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.work-sec th { font-weight: 700; color: var(--blue); }
+@media (max-width: 760px) {
+  /* SP は .work-sec h2 / p と同じく全幅に落とす */
+  .work-sec > :is(figure, ul, ol, blockquote, pre, table, h3, h4, h5, hr, .rt-embed) { grid-column: 1 / -1; }
+  .work-sec table { display: block; overflow-x: auto; }
+}
 @media (max-width: 760px) {
   .work-rich { grid-column: 1 / -1; font-size: 15px; }
   .work-rich > p, .work-rich > ul, .work-rich > ol, .work-rich > blockquote { max-width: none; }
