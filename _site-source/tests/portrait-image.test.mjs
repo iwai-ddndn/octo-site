@@ -118,12 +118,18 @@ test('build (NOTION_MOCK): portrait body image in .work-sec and portrait gallery
     assert.match(alpha, /<section class="work-sec">[\s\S]*?<figure><img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Phone caption" width="1178" height="2554" class="is-portrait" loading="lazy" decoding="async"><figcaption>Phone caption<\/figcaption><\/figure>/);
     // 横長の本文画像には付かない
     assert.match(alpha, /alt="Hero caption" width="1000" height="600" loading="lazy"/);
-    // ギャラリー: 1枚目（750×1500 の縦長, g-wide）に印。figure のクラス（ht g-wide / data-preset）は従来どおり
+    // ギャラリー: 1枚目（750×1500 の縦長, g-wide）に印。figure のクラス（ht g-wide / data-preset）は従来どおり。
+    // 1枚目（SP 画面）は cover の直後・本文の前の .work-gallery-lede に、2枚目以降は本文の後ろの .work-gallery に分かれる
+    // （以前はどちらも本文の後ろの1つの .work-gallery だった）
+    const lede = alpha.match(/<div class="work-gallery work-gallery-lede">[\s\S]*?<\/div>/)[0];
     const gallery = alpha.match(/<div class="work-gallery">[\s\S]*?<\/div>/)[0];
-    assert.match(gallery, /<figure class="ht g-wide" data-preset="photo" data-fx="soft">\s*<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Alpha Site image 1" width="750" height="1500" class="is-portrait" loading="lazy" decoding="async">/);
+    assert.ok(alpha.indexOf('work-cover') < alpha.indexOf(lede) && alpha.indexOf(lede) < alpha.indexOf('class="work-body"'));
+    assert.ok(alpha.indexOf('class="work-body"') < alpha.indexOf(gallery));
+    assert.match(lede, /<figure class="ht g-wide" data-preset="photo" data-fx="soft">\s*<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Alpha Site image 1" width="750" height="1500" class="is-portrait" loading="lazy" decoding="async">/);
+    assert.equal((lede.match(/<figure/g) || []).length, 1);
     // 2枚目（1600×900 の横長, g-narrow）には付かない
     assert.match(gallery, /<figure class="ht g-narrow" data-preset="photo" data-fx="soft">\s*<img src="[^"]+" alt="Alpha Site image 2" width="1600" height="900" loading="lazy" decoding="async">/);
-    assert.equal((gallery.match(/is-portrait/g) || []).length, 1);
+    assert.doesNotMatch(gallery, /is-portrait|Alpha Site image 1/);
     // cover（1200×800）は本文でもギャラリーでもないので印なし。ページ全体で本文1＋ギャラリー1
     assert.match(alpha, /alt="Alpha Site cover" width="1200" height="800" fetchpriority="high"/);
     assert.equal((alpha.match(/is-portrait/g) || []).length, 2);
