@@ -49,7 +49,7 @@ test('Notion body: image blocks carry dimensions, so portrait images are marked 
   assert.match(html, /<img src="\.\.\/\.\.\/assets\/works\/cms\/l\.webp" alt="" width="1000" height="600" loading/);
 });
 
-test('site.css: the portrait rules are SP-only and scoped to body images (.work-rich / .work-sec) and the gallery', () => {
+test('site.css: the SP portrait rules are scoped to body images (.work-rich / .work-sec) and the gallery', () => {
   const rules = [...css.matchAll(/@media \(max-width: 760px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).filter((b) => b.includes('is-portrait'));
   assert.equal(rules.length, 1);
   const block = rules[0];
@@ -58,14 +58,33 @@ test('site.css: the portrait rules are SP-only and scoped to body images (.work-
   assert.match(block, /figure:has\(> img\.is-portrait\) > img\.is-portrait \{ width: 100%; \}/);
   // ギャラリーは figure ごと絞る（網点の canvas・背景も figure に追従）。grid-column は触らない
   assert.match(block, /\n {2}\.work-gallery > figure:has\(> img\.is-portrait\) \{ width: 60%; margin-inline: auto; \}/);
+  // cover の横に置く1枚目（.work-hero。SP では縦に積む）も同じく figure ごと絞る
+  assert.match(block, /\n {2}\.work-hero > figure:has\(> img\.is-portrait\) \{ width: 60%; margin-inline: auto; \}/);
   assert.doesNotMatch(block, /object-fit|aspect-ratio|height:|grid-column/); // 切り取らない・高さを固定しない・列配置を変えない
-  // is-portrait を使うセレクタは本文（.work-rich / .work-sec）かギャラリー（.work-gallery）の中だけ
+  // is-portrait を使うセレクタは本文（.work-rich / .work-sec）・ギャラリー（.work-gallery）・cover 横の1枚目（.work-hero）の中だけ
   for (const line of block.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => l.includes('is-portrait'))) {
-    assert.match(line.trim(), /^(:is\(\.work-rich, \.work-sec\)|\.work-gallery >) /, line);
+    assert.match(line.trim(), /^(:is\(\.work-rich, \.work-sec\)|\.work-gallery >|\.work-hero >) /, line);
   }
-  // SP ブロックの外（PC）には is-portrait の指定が無い
+  // SP ブロックの外で is-portrait を使うのは、下の PC ブロック（min-width: 761px）だけ
   const count = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').split('is-portrait').length - 1;
-  assert.equal(count(css), count(block));
+  const pc = [...css.matchAll(/@media \(min-width: 761px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).filter((b) => b.includes('is-portrait'));
+  assert.equal(pc.length, 1);
+  assert.equal(count(css), count(block) + count(pc[0]));
+});
+
+// PC にも縦長画像のルールを足した。それまでは「PC は全幅のまま」が前提で、
+// 上のテストは PC に is-portrait が無いことを確かめていた。PC では高さを画面内に抑え、幅は縦横比なりに縮める
+test('site.css: PC caps portrait images to the viewport height without cropping; normal detail only, not the locked page', () => {
+  const pc = [...css.matchAll(/@media \(min-width: 761px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('is-portrait'));
+  assert.match(pc, /\.work:not\(\.lk\) :is\(\.work-sec, \.work-gallery\) > figure > img\.is-portrait \{ width: auto; max-width: 100%; height: min\(100svh - var\(--hd\) - var\(--g\) \* 2, 85vw\); object-fit: contain; \}/);
+  assert.match(pc, /\.work:not\(\.lk\) :is\(\.work-sec, \.work-gallery\) > figure:has\(> img\.is-portrait\) \{ width: fit-content; max-width: 100%; \}/);
+  assert.match(pc, /\.work:not\(\.lk\) \.work-gallery > figure:has\(> img\.is-portrait\) \{ justify-self: center; \}/); // ギャラリーは中央
+  assert.match(pc, /\.work:not\(\.lk\) \.work-sec > figure:has\(> img\.is-portrait\) \{ justify-self: start; \}/); // 本文は段落と同じ左端
+  assert.doesNotMatch(pc, /object-fit: (?!contain)|aspect-ratio|grid-column/); // 切り取らない（contain だけ）・列配置は変えない
+  for (const line of pc.split('\n').filter((l) => l.includes('is-portrait'))) assert.match(line.trim(), /^\.work:not\(\.lk\) /, line);
+  // 本文セクションの画像は右カラム全体（4 / span 9）、段落は従来の 4 / span 6
+  assert.match(css, /\n\.work:not\(\.lk\) \.work-sec > figure \{ grid-column: 4 \/ span 9; \}/);
+  assert.match(css, /\n\.work-sec p \{ grid-column: 4 \/ span 6;/);
 });
 
 test('build (NOTION_MOCK): portrait body image in .work-sec and portrait gallery image are marked; cover / landscape gallery / TOP are not', () => {
@@ -101,12 +120,18 @@ test('build (NOTION_MOCK): portrait body image in .work-sec and portrait gallery
     assert.match(alpha, /<section class="work-sec">[\s\S]*?<figure><img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Phone caption" width="1178" height="2554" class="is-portrait" loading="lazy" decoding="async"><figcaption>Phone caption<\/figcaption><\/figure>/);
     // 横長の本文画像には付かない
     assert.match(alpha, /alt="Hero caption" width="1000" height="600" loading="lazy"/);
-    // ギャラリー: 1枚目（750×1500 の縦長, g-wide）に印。figure のクラス（ht g-wide / data-preset）は従来どおり
+    // ギャラリー: 1枚目（750×1500 の縦長＝SP 画面）に印。1枚目は cover と横並びの .work-hero に（.work-phone、
+    // 縦横比を --ratio、高さをそろえる flex-grow を --fg で持つ）、2枚目以降は本文の後ろの .work-gallery に分かれる
+    // （以前はどちらも本文の後ろの1つの .work-gallery で、1枚目は全幅の g-wide だった）
+    const hero = alpha.match(/<div class="work-hero">[\s\S]*?<\/div>/)[0];
     const gallery = alpha.match(/<div class="work-gallery">[\s\S]*?<\/div>/)[0];
-    assert.match(gallery, /<figure class="ht g-wide" data-preset="photo" data-fx="soft">\s*<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Alpha Site image 1" width="750" height="1500" class="is-portrait" loading="lazy" decoding="async">/);
+    assert.ok(alpha.indexOf(hero) < alpha.indexOf('class="work-body"') && alpha.indexOf('class="work-body"') < alpha.indexOf(gallery));
+    assert.ok(hero.indexOf('work-cover') < hero.indexOf('work-phone'));
+    assert.match(hero, /<figure class="ht work-phone" data-preset="photo" data-fx="soft" style="--ratio:750\/1500;--fg:0\.5000">\s*<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Alpha Site image 1" width="750" height="1500" class="is-portrait" loading="lazy" decoding="async">/);
+    assert.equal((hero.match(/<figure/g) || []).length, 2);
     // 2枚目（1600×900 の横長, g-narrow）には付かない
     assert.match(gallery, /<figure class="ht g-narrow" data-preset="photo" data-fx="soft">\s*<img src="[^"]+" alt="Alpha Site image 2" width="1600" height="900" loading="lazy" decoding="async">/);
-    assert.equal((gallery.match(/is-portrait/g) || []).length, 1);
+    assert.doesNotMatch(gallery, /is-portrait|Alpha Site image 1/);
     // cover（1200×800）は本文でもギャラリーでもないので印なし。ページ全体で本文1＋ギャラリー1
     assert.match(alpha, /alt="Alpha Site cover" width="1200" height="800" fetchpriority="high"/);
     assert.equal((alpha.match(/is-portrait/g) || []).length, 2);

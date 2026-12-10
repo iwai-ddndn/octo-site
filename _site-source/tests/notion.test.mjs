@@ -683,12 +683,13 @@ test('build: a Notion mock builds the whole site from published rows with self-h
   }
   assert.equal(r.read('works/draft-work/index.html'), null);
 
-  // cover / gallery は自前アセット（寸法つき・crossorigin なし）。cover-img(2) の1枚目が全幅＝TOP のスマホ画面
+  // cover / gallery は自前アセット（寸法つき・crossorigin なし）。cover-img(2) の1枚目＝TOP のスマホ画面。
+  // 詳細では cover と横並び（.work-hero の .work-phone。以前はギャラリー先頭の全幅 g-wide だった）
   const alpha = r.read('works/alpha-site/index.html');
   assert.match(alpha, /class="ht work-cover"[^>]*>\s*<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Alpha Site cover" width="1200" height="800" fetchpriority="high"/);
   assert.match(alpha, /<meta property="og:image" content="https?:\/\/[^"]+\/assets\/works\/cms\/[0-9a-f]{32}\.svg">/);
-  const wide = alpha.match(/class="ht g-wide"[^>]*>\s*<img src="\.\.\/\.\.\/(assets\/works\/cms\/[0-9a-f]{32}\.svg)" alt="Alpha Site image 1" width="750" height="1500"/);
-  assert.ok(wide, 'cover-img(2) is the first (wide) gallery image');
+  const wide = alpha.match(/class="ht work-phone"[^>]*>\s*<img src="\.\.\/\.\.\/(assets\/works\/cms\/[0-9a-f]{32}\.svg)" alt="Alpha Site image 1" width="750" height="1500"/);
+  assert.ok(wide, 'cover-img(2) is the first gallery image, next to the cover');
   assert.match(alpha, /class="ht g-narrow"[^>]*>\s*<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Alpha Site image 2" width="1600" height="900"/);
   const slot = home.match(/<li class="wk-slot" data-slug="alpha-site" data-kind="web" data-cover="assets\/works\/cms\/[0-9a-f]{32}\.svg" data-cw="1200" data-ch="800" data-phone="(assets\/works\/cms\/[0-9a-f]{32}\.svg)"/);
   assert.ok(slot, 'TOP slot carries the cover and the phone screen');

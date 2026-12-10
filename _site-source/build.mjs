@@ -533,7 +533,12 @@ function workPage(w, i) {
   w = unienterDetail(w);
   const base = '../../';
   const next = works[(i + 1) % works.length];
+  // gallery 1枚目（Notion の cover-img(2)＝SP 画面。TOP のスマホと同じ画像）は cover の直後・本文の前に置く。
+  // 2枚目以降は従来どおり本文の後ろ。鍵付き作品の解錠後（lockedDetail）は従来の並びのまま。
+  // cover と1枚目の寸法がそろっていれば横並び（.work-hero。PC/タブレットは高さをそろえて並べ、SP は縦に積む）。
+  // どちらかが無い・寸法が分からないときは、cover の下に1枚目を置く（.work-gallery-lede）
   const [first, ...rest] = w.gallery;
+  const hero = Boolean(w.cover && first && first.w > 0 && first.h > 0);
   const body = `
 <article class="work" data-theme="paper">
   <header class="work-head">
@@ -545,7 +550,13 @@ function workPage(w, i) {
       <div><dt>Service</dt><dd>${categories[w.category]}</dd></div>
     </dl>
   </header>
-  ${media(w.cover, `${w.title} cover`, { base, cls: 'work-cover', eager: true, fx: 'soft' })}
+  ${hero ? `<div class="work-hero">
+    ${media(w.cover, `${w.title} cover`, { base, cls: 'work-cover', eager: true, fx: 'soft' })}
+    ${media(first, `${w.title} image 1`, { base, cls: 'work-phone', ratio: `${first.w}/${first.h}`, style: `--fg:${(first.w / first.h).toFixed(4)}`, fx: 'soft', markPortrait: true })}
+  </div>` : `${media(w.cover, `${w.title} cover`, { base, cls: 'work-cover', eager: true, fx: 'soft' })}
+  ${first ? `<div class="work-gallery work-gallery-lede">
+    ${media(first, `${w.title} image 1`, { base, cls: 'g-wide', fx: 'soft', markPortrait: true })}
+  </div>` : ''}`}
   ${w.lead || w.body || w.bodySections || w.sections.length ? `<div class="work-body">
     ${w.lead ? `<p class="label mono">( Overview )</p>
     <p class="work-lead reveal-lines">${plainText(w.lead)}</p>` : ''}
@@ -557,8 +568,7 @@ function workPage(w, i) {
       .join('\n    ')}
   </div>` : ''}
   ${w.slug === 'unienter' ? unienterMedia : ''}
-  ${w.gallery.length ? `<div class="work-gallery">
-    ${first ? media(first, `${w.title} image 1`, { base, cls: 'g-wide', fx: 'soft', markPortrait: true }) : ''}
+  ${rest.length ? `<div class="work-gallery">
     ${rest.map((g, k) => media(g, `${w.title} image ${k + 2}`, { base, cls: 'g-narrow', fx: 'soft', markPortrait: true })).join('')}
   </div>` : ''}
 </article>

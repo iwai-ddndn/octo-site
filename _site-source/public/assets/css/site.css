@@ -416,6 +416,12 @@ html.js .svc-3d:not(.is-fallback) .svc-media { opacity: 0; pointer-events: none;
 .work-body > *, .work-sec > *, .work-sec h2 > span { min-width: 0; overflow-wrap: anywhere; }
 .work-sec h2 > span:first-child { flex-shrink: 0; }
 .work-gallery { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--g); row-gap: var(--g); padding: 0 var(--g); }
+/* cover と gallery 1枚目（SP 画面）の横並び。高さがそろうよう、flex-grow を各画像の幅/高さにする（cover は 16:9、
+   1枚目は build.mjs が --fg と --ratio に寸法から入れる）。基準幅 0 なので、余白（gap）を除いた幅を縦横比の比で分け合う */
+.work-hero { display: flex; align-items: flex-start; gap: var(--g); margin: 0 var(--g); }
+.work-hero > .work-cover { margin: 0; flex: 1.7778 1 0; min-width: 0; }
+.work-hero > .work-phone { flex: var(--fg) 1 0; min-width: 0; }
+.work-cover + .work-gallery-lede { margin-top: var(--g); } /* cover の直後に置く gallery 1枚目（SP 画面）。cover との間は鍵付きの .lk-cover と同じ */
 .g-wide { grid-column: 1 / -1; }
 .g-narrow { grid-column: 4 / span 6; }
 .g-narrow + .g-narrow { grid-column: 7 / span 6; }
@@ -516,6 +522,9 @@ html.is-loading .loader { display: block; }
   .work-meta { grid-template-columns: 1fr 1fr; row-gap: 20px; }
   .work-cover { aspect-ratio: 4/3; }
   .g-narrow, .g-narrow + .g-narrow { grid-column: 1 / -1; }
+  /* SP は横並びをやめて縦に積む（cover は全幅、縦長の1枚目は下の縦長画像のルールで幅 60%・中央） */
+  .work-hero { display: block; }
+  .work-hero > .work-phone { margin-top: var(--g); }
   .next { min-height: 70svh; }
 }
 
@@ -1004,6 +1013,7 @@ html.is-loading .loader { display: block; }
    見出し（h2）は sections 方式と同じ左カラム。それ以外のブロックは本文カラム（.work-sec p と同じ 4 / span 6）に縦に並べ、
    間隔と書式は .work-rich に揃える。UniEnter の .work-sec は h2＋p の2要素だけなので、ここの指定（3つ目以降・p 以外）は効かない */
 .work-sec > :is(figure, ul, ol, blockquote, pre, table, h3, h4, h5, hr, .rt-embed) { grid-column: 4 / span 6; }
+.work:not(.lk) .work-sec > figure { grid-column: 4 / span 9; } /* 画像は右カラム全体（4〜12列）。段落の行長（span 6）は変えず、左端（4列目）で揃える */
 .work-sec > :is(ul, ol, blockquote) { font-size: 16px; line-height: 2.1; }
 .work-sec > * { margin-block: 0; }
 .work-sec > * + * + * { margin-top: 1.4em; }
@@ -1033,6 +1043,8 @@ html.is-loading .loader { display: block; }
   /* SP は .work-sec h2 / p と同じく全幅に落とす */
   .work-sec > :is(figure, ul, ol, blockquote, pre, table, h3, h4, h5, hr, .rt-embed) { grid-column: 1 / -1; }
   .work-sec table { display: block; overflow-x: auto; }
+  .work:not(.lk) .work-sec > figure { grid-column: 1 / -1; }
+  .work:not(.lk) .work-sec > h2 + * { margin-top: 20px; } /* 1列に積むと見出しと本文が密着するので、h3 等の後と同じ 20px を空ける */
 }
 @media (max-width: 760px) {
   .work-rich { grid-column: 1 / -1; font-size: 15px; }
@@ -1049,4 +1061,18 @@ html.is-loading .loader { display: block; }
   :is(.work-rich, .work-sec) figure:has(> img.is-portrait) { width: 60%; margin-inline: auto; }
   :is(.work-rich, .work-sec) figure:has(> img.is-portrait) > img.is-portrait { width: 100%; }
   .work-gallery > figure:has(> img.is-portrait) { width: 60%; margin-inline: auto; }
+  .work-hero > figure:has(> img.is-portrait) { width: 60%; margin-inline: auto; }
+}
+/* PC の縦長画像（is-portrait）。全幅のままだと高さが画面の数倍になるので、高さを画面内（ヘッダーと上下の余白を除く）に
+   抑え、幅は縦横比なりに縮める（切り取らず全体を表示）。高さを決めて幅を width/height 属性の縦横比から出すので、
+   遅延読み込みの前から枠の大きさが決まる（max-height + width:auto だと読み込むまで 0×0 になり、後ろがずれる）。
+   縦長の画面でも列（本文は 9 列分）に収まるよう、高さは画面幅の 85% までにする（高さ/幅 ≥ 1.25 なら幅は列に収まる）。
+   それでも列が足りないときは、contain で歪ませずに枠の中に収める。ギャラリーでは中央に、本文（.work-sec）では段落と同じ左端（4列目）に置く。
+   figure も画像の幅に縮むので、キャプション・ギャラリーの背景と網点の canvas は画像に揃う。横長画像・寸法の分からない画像と SP（上の 60% ルール）は対象外。
+   鍵付き作品の解錠後の本文（article.work.lk）は従来どおり */
+@media (min-width: 761px) {
+  .work:not(.lk) :is(.work-sec, .work-gallery) > figure:has(> img.is-portrait) { width: fit-content; max-width: 100%; }
+  .work:not(.lk) .work-sec > figure:has(> img.is-portrait) { justify-self: start; }
+  .work:not(.lk) .work-gallery > figure:has(> img.is-portrait) { justify-self: center; }
+  .work:not(.lk) :is(.work-sec, .work-gallery) > figure > img.is-portrait { width: auto; max-width: 100%; height: min(100svh - var(--hd) - var(--g) * 2, 85vw); object-fit: contain; }
 }
