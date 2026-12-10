@@ -996,7 +996,7 @@ html.is-loading .loader { display: block; }
    見出し（h2）は sections 方式と同じ左カラム。それ以外のブロックは本文カラム（.work-sec p と同じ 4 / span 6）に縦に並べ、
    間隔と書式は .work-rich に揃える。sections 方式（ローカルのサンプル）の .work-sec は h2＋p の2要素だけなので、ここの指定（3つ目以降・p 以外）は効かない */
 .work-sec > :is(figure, ul, ol, blockquote, pre, table, h3, h4, h5, hr, .rt-embed) { grid-column: 4 / span 6; }
-.work:not(.lk) .work-sec > figure { grid-column: 4 / span 9; } /* 画像は右カラム全体（4〜12列）。段落の行長（span 6）は変えず、左端（4列目）で揃える */
+.work:not(.lk) .work-sec > :is(figure, .rt-embed) { grid-column: 4 / span 9; } /* 画像と動画（YouTube）は右カラム全体（4〜12列）。段落の行長（span 6）は変えず、左端（4列目）で揃える */
 .work-sec > :is(ul, ol, blockquote) { font-size: 16px; line-height: 2.1; }
 .work-sec > * { margin-block: 0; }
 .work-sec > * + * + * { margin-top: 1.4em; }
@@ -1026,7 +1026,7 @@ html.is-loading .loader { display: block; }
   /* SP は .work-sec h2 / p と同じく全幅に落とす */
   .work-sec > :is(figure, ul, ol, blockquote, pre, table, h3, h4, h5, hr, .rt-embed) { grid-column: 1 / -1; }
   .work-sec table { display: block; overflow-x: auto; }
-  .work:not(.lk) .work-sec > figure { grid-column: 1 / -1; }
+  .work:not(.lk) .work-sec > :is(figure, .rt-embed) { grid-column: 1 / -1; }
   .work:not(.lk) .work-sec > h2 + * { margin-top: 20px; } /* 1列に積むと見出しと本文が密着するので、h3 等の後と同じ 20px を空ける */
 }
 @media (max-width: 760px) {
