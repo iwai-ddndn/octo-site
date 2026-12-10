@@ -58,10 +58,12 @@ test('site.css: the SP portrait rules are scoped to body images (.work-rich / .w
   assert.match(block, /figure:has\(> img\.is-portrait\) > img\.is-portrait \{ width: 100%; \}/);
   // ギャラリーは figure ごと絞る（網点の canvas・背景も figure に追従）。grid-column は触らない
   assert.match(block, /\n {2}\.work-gallery > figure:has\(> img\.is-portrait\) \{ width: 60%; margin-inline: auto; \}/);
+  // cover の横に置く1枚目（.work-hero。SP では縦に積む）も同じく figure ごと絞る
+  assert.match(block, /\n {2}\.work-hero > figure:has\(> img\.is-portrait\) \{ width: 60%; margin-inline: auto; \}/);
   assert.doesNotMatch(block, /object-fit|aspect-ratio|height:|grid-column/); // 切り取らない・高さを固定しない・列配置を変えない
-  // is-portrait を使うセレクタは本文（.work-rich / .work-sec）かギャラリー（.work-gallery）の中だけ
+  // is-portrait を使うセレクタは本文（.work-rich / .work-sec）・ギャラリー（.work-gallery）・cover 横の1枚目（.work-hero）の中だけ
   for (const line of block.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => l.includes('is-portrait'))) {
-    assert.match(line.trim(), /^(:is\(\.work-rich, \.work-sec\)|\.work-gallery >) /, line);
+    assert.match(line.trim(), /^(:is\(\.work-rich, \.work-sec\)|\.work-gallery >|\.work-hero >) /, line);
   }
   // SP ブロックの外で is-portrait を使うのは、下の PC ブロック（min-width: 761px）だけ
   const count = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').split('is-portrait').length - 1;
@@ -118,15 +120,15 @@ test('build (NOTION_MOCK): portrait body image in .work-sec and portrait gallery
     assert.match(alpha, /<section class="work-sec">[\s\S]*?<figure><img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Phone caption" width="1178" height="2554" class="is-portrait" loading="lazy" decoding="async"><figcaption>Phone caption<\/figcaption><\/figure>/);
     // 横長の本文画像には付かない
     assert.match(alpha, /alt="Hero caption" width="1000" height="600" loading="lazy"/);
-    // ギャラリー: 1枚目（750×1500 の縦長, g-wide）に印。figure のクラス（ht g-wide / data-preset）は従来どおり。
-    // 1枚目（SP 画面）は cover の直後・本文の前の .work-gallery-lede に、2枚目以降は本文の後ろの .work-gallery に分かれる
-    // （以前はどちらも本文の後ろの1つの .work-gallery だった）
-    const lede = alpha.match(/<div class="work-gallery work-gallery-lede">[\s\S]*?<\/div>/)[0];
+    // ギャラリー: 1枚目（750×1500 の縦長＝SP 画面）に印。1枚目は cover と横並びの .work-hero に（.work-phone、
+    // 縦横比を --ratio、高さをそろえる flex-grow を --fg で持つ）、2枚目以降は本文の後ろの .work-gallery に分かれる
+    // （以前はどちらも本文の後ろの1つの .work-gallery で、1枚目は全幅の g-wide だった）
+    const hero = alpha.match(/<div class="work-hero">[\s\S]*?<\/div>/)[0];
     const gallery = alpha.match(/<div class="work-gallery">[\s\S]*?<\/div>/)[0];
-    assert.ok(alpha.indexOf('work-cover') < alpha.indexOf(lede) && alpha.indexOf(lede) < alpha.indexOf('class="work-body"'));
-    assert.ok(alpha.indexOf('class="work-body"') < alpha.indexOf(gallery));
-    assert.match(lede, /<figure class="ht g-wide" data-preset="photo" data-fx="soft">\s*<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Alpha Site image 1" width="750" height="1500" class="is-portrait" loading="lazy" decoding="async">/);
-    assert.equal((lede.match(/<figure/g) || []).length, 1);
+    assert.ok(alpha.indexOf(hero) < alpha.indexOf('class="work-body"') && alpha.indexOf('class="work-body"') < alpha.indexOf(gallery));
+    assert.ok(hero.indexOf('work-cover') < hero.indexOf('work-phone'));
+    assert.match(hero, /<figure class="ht work-phone" data-preset="photo" data-fx="soft" style="--ratio:750\/1500;--fg:0\.5000">\s*<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Alpha Site image 1" width="750" height="1500" class="is-portrait" loading="lazy" decoding="async">/);
+    assert.equal((hero.match(/<figure/g) || []).length, 2);
     // 2枚目（1600×900 の横長, g-narrow）には付かない
     assert.match(gallery, /<figure class="ht g-narrow" data-preset="photo" data-fx="soft">\s*<img src="[^"]+" alt="Alpha Site image 2" width="1600" height="900" loading="lazy" decoding="async">/);
     assert.doesNotMatch(gallery, /is-portrait|Alpha Site image 1/);
