@@ -1054,12 +1054,15 @@ html.is-loading .loader { display: block; }
   .work-gallery > figure:has(> img.is-portrait) { width: 60%; margin-inline: auto; }
 }
 /* PC の縦長画像（is-portrait）。全幅のままだと高さが画面の数倍になるので、高さを画面内（ヘッダーと上下の余白を除く）に
-   抑え、幅は縦横比なりに縮める（切り取らず全体を表示）。ギャラリーでは中央に、本文（.work-sec）では段落と同じ左端（4列目）に置く。
+   抑え、幅は縦横比なりに縮める（切り取らず全体を表示）。高さを決めて幅を width/height 属性の縦横比から出すので、
+   遅延読み込みの前から枠の大きさが決まる（max-height + width:auto だと読み込むまで 0×0 になり、後ろがずれる）。
+   縦長の画面でも列（本文は 9 列分）に収まるよう、高さは画面幅の 85% までにする（高さ/幅 ≥ 1.25 なら幅は列に収まる）。
+   それでも列が足りないときは、contain で歪ませずに枠の中に収める。ギャラリーでは中央に、本文（.work-sec）では段落と同じ左端（4列目）に置く。
    figure も画像の幅に縮むので、キャプション・ギャラリーの背景と網点の canvas は画像に揃う。横長画像・寸法の分からない画像と SP（上の 60% ルール）は対象外。
    鍵付き作品の解錠後の本文（article.work.lk）は従来どおり */
 @media (min-width: 761px) {
   .work:not(.lk) :is(.work-sec, .work-gallery) > figure:has(> img.is-portrait) { width: fit-content; max-width: 100%; }
   .work:not(.lk) .work-sec > figure:has(> img.is-portrait) { justify-self: start; }
   .work:not(.lk) .work-gallery > figure:has(> img.is-portrait) { justify-self: center; }
-  .work:not(.lk) :is(.work-sec, .work-gallery) > figure > img.is-portrait { width: auto; max-width: 100%; max-height: calc(100svh - var(--hd) - var(--g) * 2); }
+  .work:not(.lk) :is(.work-sec, .work-gallery) > figure > img.is-portrait { width: auto; max-width: 100%; height: min(100svh - var(--hd) - var(--g) * 2, 85vw); object-fit: contain; }
 }
