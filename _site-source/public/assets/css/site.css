@@ -1039,3 +1039,11 @@ html.is-loading .loader { display: block; }
   .work-rich > p, .work-rich > ul, .work-rich > ol, .work-rich > blockquote { max-width: none; }
   .work-rich table { display: block; overflow-x: auto; }
 }
+/* SP の本文の縦長画像（rich-text.mjs が width/height 属性から is-portrait を付ける。高さ/幅 ≥ 1.25）。
+   全幅だと1画面を超えるので、幅を 60% に絞って中央に置く（切り取らず全体を表示）。
+   figure ごと絞るので figcaption も画像の幅に揃う。PC と、寸法の分からない画像は従来どおり全幅 */
+@media (max-width: 760px) {
+  :is(.work-rich, .work-sec) img.is-portrait { display: block; width: 60%; margin-inline: auto; }
+  :is(.work-rich, .work-sec) figure:has(> img.is-portrait) { width: 60%; margin-inline: auto; }
+  :is(.work-rich, .work-sec) figure:has(> img.is-portrait) > img.is-portrait { width: 100%; }
+}

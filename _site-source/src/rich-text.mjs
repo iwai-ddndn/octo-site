@@ -53,6 +53,14 @@ const parseAttrs = (s) => {
   return out;
 };
 
+export const PORTRAIT_RATIO = 1.25; // 高さ/幅 がこれ以上なら縦長（aspect-ratio 4/5 以下）
+export function isPortrait(width, height) {
+  if (!/^\d{1,5}$/.test(String(width ?? '')) || !/^\d{1,5}$/.test(String(height ?? ''))) return false;
+  const w = Number(width);
+  const h = Number(height);
+  return w > 0 && h / w >= PORTRAIT_RATIO;
+}
+
 function openTag(name, raw) {
   const a = parseAttrs(raw);
   const out = [];
@@ -68,6 +76,9 @@ function openTag(name, raw) {
   if (name === 'img') {
     if (!out.some((s) => s.startsWith('src='))) return '';
     if (!('alt' in a)) out.push('alt=""');
+    // 縦長（高さ/幅 ≥ 1.25）の画像に印を付ける。SP では site.css がこの印で幅を絞って中央に置く。
+    // 判定は width / height 属性だけで行う（属性が無い・不正な画像は印なし＝従来どおり全幅）
+    if (isPortrait(a.width, a.height)) out.push('class="is-portrait"');
     out.push('loading="lazy" decoding="async"');
   }
   return `<${name}${out.length ? ' ' + out.join(' ') : ''}>`;
