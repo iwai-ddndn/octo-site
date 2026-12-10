@@ -21,7 +21,7 @@
 
 `subtitle` / `client` / `year` / `url` / `role` / `lead` / `sections` はCMSから削除しました（全コンテンツで値なしを確認済み）。
 サイトのコードも `subtitle` / `client` / `year` / `url` / `role` を読み込み・表示しません。
-`lead` / `sections` だけは UniEnter のベタ書き詳細（`src/unienter-detail.mjs`）が使っているため、
+`lead` / `sections` だけは、CMS を使わないローカルのサンプル（`src/data.mjs`）が使っているため、
 コード側の読み込み・表示が残っています（CMSに値が無ければ何も出ません）。新しい作品の本文は `body` で書いてください。
 
 未入力の本文・ギャラリーは出力しません。画像キャプションや本文途中への画像挿入も `body` で行います。
@@ -66,7 +66,8 @@ TOPでは `featured` の作品が、1作品＝1オブジェクトで1本の帯�
 - 出力前に `src/rich-text.mjs` でサニタイズします。スクリプト・`style`・イベント属性・`javascript:` リンク・
   YouTube以外の `iframe` は出力しません。YouTube以外の埋め込みはリンクとして残します。
 - 空の本文（空段落だけ）は未入力扱いです。
-- UniEnter の詳細は編集済み本文（`src/unienter-detail.mjs`）を優先し、`body` は使いません。
+- UniEnter も他の作品と同じく `body`（Notion ではページ本文）から詳細を組みます（2026-12-10 にベタ書きの
+  `src/unienter-detail.mjs` を廃止。`public/assets/works/unienter/` の旧画像・動画はページからは参照していません）。
 
 ### 鍵付き作品（`locked`）
 

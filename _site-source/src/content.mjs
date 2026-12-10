@@ -54,8 +54,8 @@ function normalizeLocal(w) {
 
 // microCMS works の確定スキーマ（9項目）: title / category / slug / cover / gallery / body / featured / order / locked。
 // subtitle / client / year / url / role は CMS から削除したため読まない。
-// ⚠ lead / sections は CMS 上は実質未使用（全コンテンツで値なし）。UniEnter のベタ書き詳細（unienter-detail.mjs）が
-//   同じ形で現役利用しているため、今回は正規化とテンプレートに残している。
+// ⚠ lead / sections は CMS 上は実質未使用（全コンテンツで値なし）。ローカルのフォールバック（data.mjs）のサンプルが
+//   同じ形で使っているため、正規化とテンプレートに残している。
 function normalizeCms(c) {
   const category = first(c.category);
   if (!CATEGORY_KEYS.includes(category)) console.warn(`[cms] unknown category "${category}" in ${c.id}`);
