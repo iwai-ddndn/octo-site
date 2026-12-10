@@ -49,7 +49,7 @@ test('Notion body: image blocks carry dimensions, so portrait images are marked 
   assert.match(html, /<img src="\.\.\/\.\.\/assets\/works\/cms\/l\.webp" alt="" width="1000" height="600" loading/);
 });
 
-test('site.css: the portrait rules are SP-only and scoped to body images (.work-rich / .work-sec) and the gallery', () => {
+test('site.css: the SP portrait rules are scoped to body images (.work-rich / .work-sec) and the gallery', () => {
   const rules = [...css.matchAll(/@media \(max-width: 760px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).filter((b) => b.includes('is-portrait'));
   assert.equal(rules.length, 1);
   const block = rules[0];
@@ -63,9 +63,26 @@ test('site.css: the portrait rules are SP-only and scoped to body images (.work-
   for (const line of block.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => l.includes('is-portrait'))) {
     assert.match(line.trim(), /^(:is\(\.work-rich, \.work-sec\)|\.work-gallery >) /, line);
   }
-  // SP ブロックの外（PC）には is-portrait の指定が無い
+  // SP ブロックの外で is-portrait を使うのは、下の PC ブロック（min-width: 761px）だけ
   const count = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').split('is-portrait').length - 1;
-  assert.equal(count(css), count(block));
+  const pc = [...css.matchAll(/@media \(min-width: 761px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).filter((b) => b.includes('is-portrait'));
+  assert.equal(pc.length, 1);
+  assert.equal(count(css), count(block) + count(pc[0]));
+});
+
+// PC にも縦長画像のルールを足した。それまでは「PC は全幅のまま」が前提で、
+// 上のテストは PC に is-portrait が無いことを確かめていた。PC では高さを画面内に抑え、幅は縦横比なりに縮める
+test('site.css: PC caps portrait images to the viewport height without cropping; normal detail only, not the locked page', () => {
+  const pc = [...css.matchAll(/@media \(min-width: 761px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('is-portrait'));
+  assert.match(pc, /\.work:not\(\.lk\) :is\(\.work-sec, \.work-gallery\) > figure > img\.is-portrait \{ width: auto; max-width: 100%; max-height: calc\(100svh - var\(--hd\) - var\(--g\) \* 2\); \}/);
+  assert.match(pc, /\.work:not\(\.lk\) :is\(\.work-sec, \.work-gallery\) > figure:has\(> img\.is-portrait\) \{ width: fit-content; max-width: 100%; \}/);
+  assert.match(pc, /\.work:not\(\.lk\) \.work-gallery > figure:has\(> img\.is-portrait\) \{ justify-self: center; \}/); // ギャラリーは中央
+  assert.match(pc, /\.work:not\(\.lk\) \.work-sec > figure:has\(> img\.is-portrait\) \{ justify-self: start; \}/); // 本文は段落と同じ左端
+  assert.doesNotMatch(pc, /object-fit|aspect-ratio|grid-column|[\s{;]height:/); // 切り取らない・列配置は変えない（max-height だけ）
+  for (const line of pc.split('\n').filter((l) => l.includes('is-portrait'))) assert.match(line.trim(), /^\.work:not\(\.lk\) /, line);
+  // 本文セクションの画像は右カラム全体（4 / span 9）、段落は従来の 4 / span 6
+  assert.match(css, /\n\.work:not\(\.lk\) \.work-sec > figure \{ grid-column: 4 \/ span 9; \}/);
+  assert.match(css, /\n\.work-sec p \{ grid-column: 4 \/ span 6;/);
 });
 
 test('build (NOTION_MOCK): portrait body image in .work-sec and portrait gallery image are marked; cover / landscape gallery / TOP are not', () => {
