@@ -3,6 +3,7 @@
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { loadContent, assertPublishable } from './src/content.mjs';
 import { unienterDetail, unienterMedia } from './src/unienter-detail.mjs';
+import { isPortrait } from './src/rich-text.mjs';
 import { encodeLocked } from './public/assets/js/works-lock.js';
 import { kindOf, checkLayout } from './public/assets/js/works-layout.js';
 
@@ -213,13 +214,17 @@ function contactPanel() {
 </div>`;
 }
 
+// ギャラリー画像の縦長の印（本文と同じ isPortrait 基準。寸法が分からない画像は印なし）。
+// SP では site.css がこの印で .work-gallery の figure を幅 60%・中央寄せに絞る
+const portraitAttr = (img) => (isPortrait(img.w, img.h) ? ' class="is-portrait"' : '');
 // img: { src, w, h, remote }（content.mjs で正規化済み）。ローカルは assets/ からの相対
-const media = (img, alt, { base = '', preset = 'photo', cls = '', ratio, eager = false, focus, style = '', fx } = {}) => {
+// markPortrait: ギャラリーだけで使う（cover / card / next には付けない）
+const media = (img, alt, { base = '', preset = 'photo', cls = '', ratio, eager = false, focus, style = '', fx, markPortrait = false } = {}) => {
   if (!img) return cls === 'card-media' ? '<div class="card-media" style="background:var(--paper-2)" aria-hidden="true"></div>' : '';
   const src = img.remote ? img.src : `${base}assets/${img.src}`;
   const st = [ratio ? `--ratio:${ratio}` : '', style].filter(Boolean).join(';');
   return `<figure class="ht ${cls}" data-preset="${preset}"${['card-media', 'work-cover', 'next-media'].includes(cls) ? ' data-fit="contain"' : ''}${fx ? ` data-fx="${fx}"` : ''}${focus ? ` data-focus="${focus}"` : ''}${st ? ` style="${st}"` : ''}>
-    <img src="${esc(src)}" alt="${esc(alt)}"${img.w ? ` width="${img.w}" height="${img.h}"` : ''}${img.remote ? ' crossorigin="anonymous"' : ''} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">
+    <img src="${esc(src)}" alt="${esc(alt)}"${img.w ? ` width="${img.w}" height="${img.h}"` : ''}${markPortrait ? portraitAttr(img) : ''}${img.remote ? ' crossorigin="anonymous"' : ''} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">
   </figure>`;
 };
 
@@ -287,7 +292,7 @@ const LOCKED_OBJECT = `<span class="wk-file">
 // ここで組んだHTMLをエンコードして埋め込む。通常の詳細ページ（workPage）と同じ組み方・同じクラスで、
 // 画像だけは素の <img>（網点の演出は読み込み時に初期化するもので、後から差し込む本文には掛けない）
 function lockedDetail(w, base) {
-  const img = (g, alt, cls) => `<figure class="lk-fig ${cls}"><img src="${esc(imgSrc(g, base))}" alt="${esc(alt)}"${g.w ? ` width="${g.w}" height="${g.h}"` : ''} loading="lazy" decoding="async"></figure>`;
+  const img = (g, alt, cls, mark = false) => `<figure class="lk-fig ${cls}"><img src="${esc(imgSrc(g, base))}" alt="${esc(alt)}"${g.w ? ` width="${g.w}" height="${g.h}"` : ''}${mark ? portraitAttr(g) : ''} loading="lazy" decoding="async"></figure>`;
   const meta = categories[w.category] ? `<dl class="work-meta lk-meta mono"><div><dt>Service</dt><dd>${esc(categories[w.category])}</dd></div></dl>` : '';
   const cover = w.cover ? img(w.cover, `${w.title} cover`, 'lk-cover') : '';
   const text = w.lead || w.body || w.bodySections || w.sections.length ? `<div class="work-body">
@@ -302,8 +307,8 @@ function lockedDetail(w, base) {
   </div>` : '';
   const [first, ...rest] = w.gallery;
   const gallery = first ? `<div class="work-gallery">
-    ${img(first, `${w.title} image 1`, 'g-wide')}
-    ${rest.map((g, k) => img(g, `${w.title} image ${k + 2}`, 'g-narrow')).join('')}
+    ${img(first, `${w.title} image 1`, 'g-wide', true)}
+    ${rest.map((g, k) => img(g, `${w.title} image ${k + 2}`, 'g-narrow', true)).join('')}
   </div>` : '';
   return `${meta}${cover}${text}${gallery}`;
 }
@@ -553,8 +558,8 @@ function workPage(w, i) {
   </div>` : ''}
   ${w.slug === 'unienter' ? unienterMedia : ''}
   ${w.gallery.length ? `<div class="work-gallery">
-    ${first ? media(first, `${w.title} image 1`, { base, cls: 'g-wide', fx: 'soft' }) : ''}
-    ${rest.map((g, k) => media(g, `${w.title} image ${k + 2}`, { base, cls: 'g-narrow', fx: 'soft' })).join('')}
+    ${first ? media(first, `${w.title} image 1`, { base, cls: 'g-wide', fx: 'soft', markPortrait: true }) : ''}
+    ${rest.map((g, k) => media(g, `${w.title} image ${k + 2}`, { base, cls: 'g-narrow', fx: 'soft', markPortrait: true })).join('')}
   </div>` : ''}
 </article>
 <a class="next" href="${base}works/${next.slug}/" data-theme="blue" data-cursor="Next"${next.cover ? '' : ' style="background:var(--blue)"'}>

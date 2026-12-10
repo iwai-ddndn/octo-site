@@ -1,18 +1,22 @@
 // SP で本文の縦長画像を 60% 幅・中央寄せにする（.impl-brief/sp-portrait-image.md 案B）。
 // 判定は rich-text.mjs（全経路の本文が通る）で width/height 属性から is-portrait を付け、見た目は site.css の SP ルールが担う。
+// ギャラリー枠（.work-gallery）も同じ isPortrait で build.mjs が img に印を付け、SP では figure ごと 60%・中央に絞る
+// （.impl-brief/sp-portrait-gallery.md）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { richText, isPortrait } from '../src/rich-text.mjs';
 import { renderBlocks } from '../src/notion-blocks.mjs';
+import { decodeLocked } from '../public/assets/js/works-lock.js';
 
 const source = fileURLToPath(new URL('../', import.meta.url));
 const fixture = fileURLToPath(new URL('./fixtures/notion', import.meta.url));
 const css = readFileSync(new URL('../public/assets/css/site.css', import.meta.url), 'utf8');
+const PASSWORD = 'synthetic-test-password';
 
 test('isPortrait: height/width >= 1.25 only, and only with valid numeric dimensions', () => {
   assert.equal(isPortrait(1178, 2554), true); // studio-holiday のスマホ画面（約 0.46）
@@ -45,20 +49,26 @@ test('Notion body: image blocks carry dimensions, so portrait images are marked 
   assert.match(html, /<img src="\.\.\/\.\.\/assets\/works\/cms\/l\.webp" alt="" width="1000" height="600" loading/);
 });
 
-test('site.css: the portrait rule is SP-only and scoped to body images (.work-rich / .work-sec)', () => {
+test('site.css: the portrait rules are SP-only and scoped to body images (.work-rich / .work-sec) and the gallery', () => {
   const rules = [...css.matchAll(/@media \(max-width: 760px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).filter((b) => b.includes('is-portrait'));
   assert.equal(rules.length, 1);
   const block = rules[0];
   assert.match(block, /:is\(\.work-rich, \.work-sec\) img\.is-portrait \{ display: block; width: 60%; margin-inline: auto; \}/);
   assert.match(block, /:is\(\.work-rich, \.work-sec\) figure:has\(> img\.is-portrait\) \{ width: 60%; margin-inline: auto; \}/);
   assert.match(block, /figure:has\(> img\.is-portrait\) > img\.is-portrait \{ width: 100%; \}/);
-  assert.doesNotMatch(block, /object-fit|aspect-ratio|height:/); // 切り取らない・高さを固定しない
+  // ギャラリーは figure ごと絞る（網点の canvas・背景も figure に追従）。grid-column は触らない
+  assert.match(block, /\n {2}\.work-gallery > figure:has\(> img\.is-portrait\) \{ width: 60%; margin-inline: auto; \}/);
+  assert.doesNotMatch(block, /object-fit|aspect-ratio|height:|grid-column/); // 切り取らない・高さを固定しない・列配置を変えない
+  // is-portrait を使うセレクタは本文（.work-rich / .work-sec）かギャラリー（.work-gallery）の中だけ
+  for (const line of block.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => l.includes('is-portrait'))) {
+    assert.match(line.trim(), /^(:is\(\.work-rich, \.work-sec\)|\.work-gallery >) /, line);
+  }
   // SP ブロックの外（PC）には is-portrait の指定が無い
   const count = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').split('is-portrait').length - 1;
   assert.equal(count(css), count(block));
 });
 
-test('build (NOTION_MOCK): a studio-holiday-like portrait body image is marked inside .work-sec; cover/gallery are not', () => {
+test('build (NOTION_MOCK): portrait body image in .work-sec and portrait gallery image are marked; cover / landscape gallery / TOP are not', () => {
   const dir = mkdtempSync(join(tmpdir(), 'octo-portrait-'));
   try {
     // フィクスチャを複製して、alpha の本文（見出し1でセクション化される）に 1178×2554 の画像を1枚足す
@@ -81,8 +91,9 @@ test('build (NOTION_MOCK): a studio-holiday-like portrait body image is marked i
     const site = join(dir, '_site-source');
     cpSync(source, site, { recursive: true, filter: (src) => !src.split(sep).includes('node_modules') });
     rmSync(join(site, 'public/works'), { recursive: true, force: true });
+    rmSync(join(site, 'public/index.html'), { force: true });
     const run = spawnSync(process.execPath, [join(site, 'build.mjs')], {
-      encoding: 'utf8', env: { PATH: process.env.PATH, NOTION_MOCK: fx, WORKS_PASSWORD: 'synthetic-test-password' },
+      encoding: 'utf8', env: { PATH: process.env.PATH, NOTION_MOCK: fx, WORKS_PASSWORD: PASSWORD },
     });
     assert.equal(run.status, 0, run.stderr);
     const alpha = readFileSync(join(site, 'public/works/alpha-site/index.html'), 'utf8');
@@ -90,9 +101,50 @@ test('build (NOTION_MOCK): a studio-holiday-like portrait body image is marked i
     assert.match(alpha, /<section class="work-sec">[\s\S]*?<figure><img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Phone caption" width="1178" height="2554" class="is-portrait" loading="lazy" decoding="async"><figcaption>Phone caption<\/figcaption><\/figure>/);
     // 横長の本文画像には付かない
     assert.match(alpha, /alt="Hero caption" width="1000" height="600" loading="lazy"/);
-    // cover・gallery（gallery の1枚目は 750×1500 の縦長）は本文ではないので印なし
-    assert.equal((alpha.match(/is-portrait/g) || []).length, 1);
-    assert.match(alpha, /alt="Alpha Site image 1" width="750" height="1500"/);
+    // ギャラリー: 1枚目（750×1500 の縦長, g-wide）に印。figure のクラス（ht g-wide / data-preset）は従来どおり
+    const gallery = alpha.match(/<div class="work-gallery">[\s\S]*?<\/div>/)[0];
+    assert.match(gallery, /<figure class="ht g-wide" data-preset="photo" data-fx="soft">\s*<img src="\.\.\/\.\.\/assets\/works\/cms\/[0-9a-f]{32}\.svg" alt="Alpha Site image 1" width="750" height="1500" class="is-portrait" loading="lazy" decoding="async">/);
+    // 2枚目（1600×900 の横長, g-narrow）には付かない
+    assert.match(gallery, /<figure class="ht g-narrow" data-preset="photo" data-fx="soft">\s*<img src="[^"]+" alt="Alpha Site image 2" width="1600" height="900" loading="lazy" decoding="async">/);
+    assert.equal((gallery.match(/is-portrait/g) || []).length, 1);
+    // cover（1200×800）は本文でもギャラリーでもないので印なし。ページ全体で本文1＋ギャラリー1
+    assert.match(alpha, /alt="Alpha Site cover" width="1200" height="800" fetchpriority="high"/);
+    assert.equal((alpha.match(/is-portrait/g) || []).length, 2);
+    // TOP の 3D（スマホ画面に gallery[0] を使う）には印を付けない
+    assert.doesNotMatch(readFileSync(join(site, 'public/index.html'), 'utf8'), /is-portrait/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('build (MICROCMS_MOCK): the locked page gallery marks portrait images the same way, after decoding', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'octo-portrait-locked-'));
+  try {
+    const site = join(dir, '_site-source');
+    cpSync(source, site, { recursive: true, filter: (src) => !src.split(sep).includes('node_modules') });
+    rmSync(join(site, 'public/works'), { recursive: true, force: true });
+    const mock = join(dir, 'mock');
+    mkdirSync(mock);
+    const img = (name, w, h) => ({ url: `https://images.microcms-assets.io/assets/${name}.png`, width: w, height: h });
+    const contents = [
+      { id: 'open-work', title: 'Open Work', category: ['web'] },
+      { id: 'secret-work', title: 'Secret Work', category: ['uiux'], locked: true,
+        cover: img('secret-cover', 1178, 2554), gallery: [img('secret-g1', 1200, 800), img('secret-g2', 1178, 2554)] },
+    ];
+    writeFileSync(join(mock, 'works.json'), JSON.stringify({ contents, totalCount: contents.length }));
+    const run = spawnSync(process.execPath, [join(site, 'build.mjs')], {
+      encoding: 'utf8', env: { PATH: process.env.PATH, MICROCMS_MOCK: mock, WORKS_PASSWORD: PASSWORD },
+    });
+    assert.equal(run.status, 0, run.stderr);
+    const page = readFileSync(join(site, 'public/works/secret-work/index.html'), 'utf8');
+    assert.doesNotMatch(page, /is-portrait/); // 平文側には何も出ない
+    const detail = decodeLocked(page.match(/data-salt="secret-work" data-lock="([^"]+)"/)[1], PASSWORD, 'secret-work');
+    // ギャラリーの縦長（g-narrow の2枚目）だけに印。横長の1枚目と、縦長でも cover には付かない
+    // microCMS の画像は外部 URL（?fm=webp… 付き）のまま
+    assert.match(detail, /<figure class="lk-fig g-narrow"><img src="[^"]+secret-g2\.png[^"]*" alt="Secret Work image 2" width="1178" height="2554" class="is-portrait" loading="lazy" decoding="async"><\/figure>/);
+    assert.match(detail, /<figure class="lk-fig g-wide"><img src="[^"]+secret-g1\.png[^"]*" alt="Secret Work image 1" width="1200" height="800" loading="lazy"/);
+    assert.match(detail, /<figure class="lk-fig lk-cover"><img src="[^"]+secret-cover\.png[^"]*" alt="Secret Work cover" width="1178" height="2554" loading="lazy"/);
+    assert.equal((detail.match(/is-portrait/g) || []).length, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
