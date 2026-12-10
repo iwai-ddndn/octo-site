@@ -272,15 +272,15 @@ test('preview refuses unlabelled records and slug overrides before writing outpu
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
- test('UniEnter editorial content replaces placeholders only on its detail page',()=>{
-  const r=build([{...works[0],title:'UniEnter',body:[heading('作品について（ダミー）'),para('これは仮ものです')]}, works[1]],200,{required:['unienter']});
+ // UniEnter はベタ書きの詳細（src/unienter-detail.mjs）をやめ、他の作品と同じく CMS の本文から組む。
+ // 以前はベタ書きが本文を置き換えることを確かめていた
+ test('UniEnter detail is built from its CMS body like any other work',()=>{
+  const r=build([{...works[0],title:'UniEnter',body:[heading('DUMMY UniEnter heading'),para('DUMMY UniEnter body')]}, works[1]],200,{required:['unienter']});
   assert.equal(r.status,0,r.stderr);
-  assert.match(r.details[0],/Enterでのうっかり送信を防ぐ/);
-  assert.match(r.details[0],/web-01-hero.png/);
-  assert.match(r.details[0],/<video controls playsinline preload="metadata"/);
-  assert.match(r.details[0],/https:\/\/unienter.oc-to.com\//);
-  assert.doesNotMatch(r.details[0],/ダミー|仮もの|autoplay/);
-  assert.doesNotMatch(r.details[1],/unienter-media|teaser-16x9/);
+  assert.match(r.details[0],/DUMMY UniEnter heading/);
+  assert.match(r.details[0],/DUMMY UniEnter body/);
+  assert.doesNotMatch(r.details[0],/Enterでのうっかり送信を防ぐ|unienter-media|web-01-hero|teaser-16x9|<video|class="work-sub"/);
+  assert.match(r.details[0],/<title>UniEnter \| octo<\/title>/);
   assert.doesNotMatch(r.home,/<video|web-01-hero/);
  });
 

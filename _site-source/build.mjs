@@ -2,7 +2,6 @@
 // コンテンツは src/content.mjs が「ローカル / microCMS / Notion / 各モック」から読み込む（CMS.md 参照）
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { loadContent, assertPublishable } from './src/content.mjs';
-import { unienterDetail, unienterMedia } from './src/unienter-detail.mjs';
 import { isPortrait } from './src/rich-text.mjs';
 import { encodeLocked } from './public/assets/js/works-lock.js';
 import { kindOf, checkLayout } from './public/assets/js/works-layout.js';
@@ -17,7 +16,7 @@ const works = allWorks.filter((w) => !w.locked);
 const featured = allWorks.filter((w) => w.featured);
 // TOPに並ぶ鍵付き作品だけがページを持つ（featured=false の鍵付き作品はどこにも出さない。公開ブロック条件と同じ範囲）
 const lockedWorks = featured.filter((w) => w.locked);
-const V = 'work-detail-layout-20261210'; // CSS/JSのキャッシュ更新用
+const V = 'unienter-notion-20261210'; // CSS/JSのキャッシュ更新用
 const DIMS = JSON.parse(readFileSync(new URL('./src/dims.json', import.meta.url)));
 
 const OUT = new URL('./public/', import.meta.url).pathname;
@@ -529,8 +528,6 @@ function worksIndex() {
 
 // ---------- Work detail ----------
 function workPage(w, i) {
-  // CMS の作品は subtitle を持たない。下の work-sub / title の subtitle は UniEnter のベタ書き（unienter-detail.mjs）専用
-  w = unienterDetail(w);
   const base = '../../';
   const next = works[(i + 1) % works.length];
   // gallery 1枚目（Notion の cover-img(2)＝SP 画面。TOP のスマホと同じ画像）は cover の直後・本文の前に置く。
@@ -545,7 +542,6 @@ function workPage(w, i) {
     ${marks}
     <p class="work-crumb mono"><a href="${base}works/">Works</a><span>/</span><span>${pad(i + 1)} — ${pad(works.length)}</span>${w.sample ? '<span class="sample">Sample project</span>' : ''}</p>
     <h1 class="work-title">${split(w.title)}</h1>
-    ${w.subtitle ? `<p class="work-sub">${esc(w.subtitle)}</p>` : ''}
     <dl class="work-meta mono">
       <div><dt>Service</dt><dd>${categories[w.category]}</dd></div>
     </dl>
@@ -567,7 +563,6 @@ function workPage(w, i) {
     </section>`)
       .join('\n    ')}
   </div>` : ''}
-  ${w.slug === 'unienter' ? unienterMedia : ''}
   ${rest.length ? `<div class="work-gallery">
     ${rest.map((g, k) => media(g, `${w.title} image ${k + 2}`, { base, cls: 'g-narrow', fx: 'soft', markPortrait: true })).join('')}
   </div>` : ''}
@@ -580,7 +575,7 @@ function workPage(w, i) {
 </a>`;
   return layout({
     base, page: 'work', path: `works/${w.slug}/`, og: w.cover ? (w.cover.remote ? w.cover.src : `assets/${w.cover.src}`) : 'assets/img/og.png',
-    title: `${w.title}${w.subtitle ? ` — ${w.subtitle}` : ''} | octo`, desc: w.lead || copy.description, body,
+    title: `${w.title} | octo`, desc: w.lead || copy.description, body,
   });
 }
 

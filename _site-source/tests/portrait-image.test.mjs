@@ -83,7 +83,7 @@ test('site.css: PC caps portrait images to the viewport height without cropping;
   assert.doesNotMatch(pc, /object-fit: (?!contain)|aspect-ratio|grid-column/); // 切り取らない（contain だけ）・列配置は変えない
   for (const line of pc.split('\n').filter((l) => l.includes('is-portrait'))) assert.match(line.trim(), /^\.work:not\(\.lk\) /, line);
   // 本文セクションの画像は右カラム全体（4 / span 9）、段落は従来の 4 / span 6
-  assert.match(css, /\n\.work:not\(\.lk\) \.work-sec > figure \{ grid-column: 4 \/ span 9; \}/);
+  assert.match(css, /\n\.work:not\(\.lk\) \.work-sec > :is\(figure, \.rt-embed\) \{ grid-column: 4 \/ span 9; \}/);
   assert.match(css, /\n\.work-sec p \{ grid-column: 4 \/ span 6;/);
 });
 
